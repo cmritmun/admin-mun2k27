@@ -127,7 +127,7 @@ export function SendPortfolioEmailModal({
               title="Portfolio allocation email preview"
               sandbox=""
               srcDoc={preview.html}
-              className="h-[460px] w-full bg-[#eceae4]"
+              className="h-[460px] w-full bg-[#fbeed8]"
             />
           </div>
         )}
@@ -145,9 +145,9 @@ export function SendPortfolioEmailModal({
             type="button"
             disabled={sending}
             onClick={() => void handleSend()}
-            className="inline-flex items-center gap-2 rounded-lg bg-[#062a25] px-4 py-2 text-sm font-medium text-white hover:bg-[#0b3b34] disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-lg bg-[#5e1412] px-4 py-2 text-sm font-medium text-[#fbeed8] hover:bg-[#490f0d] disabled:opacity-50"
           >
-            <Send className="h-4 w-4 text-[#f3d284]" />
+            <Send className="h-4 w-4 text-[#fbeed8]" />
             {sending
               ? "Sending…"
               : isPreview

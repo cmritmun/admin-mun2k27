@@ -228,7 +228,7 @@ export function ParticipantsView() {
           onClick={() =>
             setFormModal({ open: true, mode: "create", participant: null })
           }
-          className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-[#0f172a] px-4 py-2.5 text-sm font-medium text-white shadow-sm transition-colors hover:bg-slate-800"
+          className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-[#5e1412] px-4 py-2.5 text-sm font-medium text-[#fbeed8] shadow-sm transition-colors hover:bg-[#490f0d]"
         >
           <Plus className="h-4 w-4" />
           Add Participant
@@ -347,8 +347,8 @@ export function ParticipantsView() {
                   onClick={() => setFilter(tab.value)}
                   className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
                     active
-                      ? "bg-[#0f172a] text-white"
-                      : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                      ? "bg-[#28331f] text-[#fbeed8]"
+                      : "bg-[#fbeed8]/70 text-[#28331f] hover:bg-[#fbeed8]"
                   }`}
                 >
                   {tab.label}
@@ -456,7 +456,7 @@ export function ParticipantsView() {
                       <td className="px-4 py-3.5">
                         <p className="font-medium text-slate-900">{p.name}</p>
                         {p.committee && (
-                          <span className="mt-1 inline-flex items-center rounded bg-[#06332d] px-1.5 py-0.5 text-[10px] font-semibold tracking-wider text-[#f3d284]">
+                          <span className="mt-1 inline-flex items-center rounded bg-[#28331f] px-1.5 py-0.5 text-[10px] font-semibold tracking-wider text-[#fbeed8]">
                             {p.committee}
                           </span>
                         )}

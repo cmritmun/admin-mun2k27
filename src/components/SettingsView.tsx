@@ -228,7 +228,7 @@ function SettingsForm({ initialSettings }: { initialSettings: SettingsDTO }) {
                 (and Vercel Environment Variables when deploying):
               </li>
             </ol>
-            <pre className="mt-2 overflow-x-auto rounded-lg bg-[#062a25] px-3.5 py-2.5 font-mono text-[11px] text-emerald-50">
+            <pre className="mt-2 overflow-x-auto rounded-lg bg-[#28331f] px-3.5 py-2.5 font-mono text-[11px] text-[#fbeed8]">
 {`SMTP_HOST=smtp.gmail.com
 SMTP_PORT=465
 SMTP_USER=mun@cmritonline.ac.in
@@ -300,8 +300,8 @@ EMAIL_FROM="CMRIT MUN Secretariat <mun@cmritonline.ac.in>"`}
             </p>
           </div>
 
-          <div className="space-y-3 rounded-xl border border-[#e3d9be] bg-[#fcf9f1] p-3.5">
-            <p className="text-[11px] font-bold tracking-wider text-[#06332d] uppercase">
+          <div className="space-y-3 rounded-xl border border-[#dec9a6] bg-[#fbeed8]/60 p-3.5">
+            <p className="text-[11px] font-bold tracking-wider text-[#5e1412] uppercase">
               Bank Transfer Details (Included in Payment Email Only)
             </p>
             <div className="grid gap-3 sm:grid-cols-2">
@@ -393,8 +393,8 @@ EMAIL_FROM="CMRIT MUN Secretariat <mun@cmritonline.ac.in>"`}
                 onClick={() => setTemplateTab("payment")}
                 className={`flex-1 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
                   templateTab === "payment"
-                    ? "bg-[#062a25] text-white shadow-sm"
-                    : "text-slate-600 hover:text-slate-900"
+                    ? "bg-[#28331f] text-[#fbeed8] shadow-sm"
+                    : "text-[#28331f]/75 hover:text-[#28331f]"
                 }`}
               >
                 1. Payment Instructions Mail
@@ -404,8 +404,8 @@ EMAIL_FROM="CMRIT MUN Secretariat <mun@cmritonline.ac.in>"`}
                 onClick={() => setTemplateTab("portfolio")}
                 className={`flex-1 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
                   templateTab === "portfolio"
-                    ? "bg-[#062a25] text-white shadow-sm"
-                    : "text-slate-600 hover:text-slate-900"
+                    ? "bg-[#5e1412] text-[#fbeed8] shadow-sm"
+                    : "text-[#28331f]/75 hover:text-[#28331f]"
                 }`}
               >
                 2. Portfolio Allocation Mail
@@ -533,9 +533,9 @@ EMAIL_FROM="CMRIT MUN Secretariat <mun@cmritonline.ac.in>"`}
             <button
               type="submit"
               disabled={saving}
-              className="inline-flex items-center gap-2 rounded-lg bg-[#062a25] px-4 py-2 text-sm font-medium text-white hover:bg-[#0b3b34] disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-lg bg-[#5e1412] px-4 py-2 text-sm font-medium text-[#fbeed8] hover:bg-[#490f0d] disabled:opacity-50"
             >
-              <Save className="h-4 w-4 text-[#f3d284]" />
+              <Save className="h-4 w-4 text-[#fbeed8]" />
               {saving ? "Saving…" : "Save Settings"}
             </button>
           </div>
@@ -556,7 +556,7 @@ EMAIL_FROM="CMRIT MUN Secretariat <mun@cmritonline.ac.in>"`}
             title="Live email template preview"
             sandbox=""
             srcDoc={preview.html}
-            className="min-h-[960px] w-full flex-1 bg-[#eceae4]"
+            className="min-h-[960px] w-full flex-1 bg-[#fbeed8]"
           />
         </div>
       </form>

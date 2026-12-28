@@ -235,16 +235,16 @@ export function PortfoliosView() {
               }}
               className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-sm font-medium transition-colors ${
                 tab === "pending"
-                  ? "bg-amber-600 text-white"
-                  : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                  ? "bg-[#5e1412] text-[#fbeed8]"
+                  : "bg-[#fbeed8]/70 text-[#28331f] hover:bg-[#fbeed8]"
               }`}
             >
               Pending
               <span
                 className={`rounded-full px-1.5 py-0.5 text-xs font-semibold tabular-nums ${
                   tab === "pending"
-                    ? "bg-amber-500 text-white"
-                    : "bg-amber-100 text-amber-800"
+                    ? "bg-[#fbeed8] text-[#5e1412]"
+                    : "bg-[#fbeed8] text-[#5e1412]"
                 }`}
               >
                 {stats.portfolioPending}
@@ -259,16 +259,16 @@ export function PortfoliosView() {
               }}
               className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-sm font-medium transition-colors ${
                 tab === "assigned"
-                  ? "bg-[#062a25] text-white"
-                  : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                  ? "bg-[#28331f] text-[#fbeed8]"
+                  : "bg-[#fbeed8]/70 text-[#28331f] hover:bg-[#fbeed8]"
               }`}
             >
               Assigned
               <span
                 className={`rounded-full px-1.5 py-0.5 text-xs font-semibold tabular-nums ${
                   tab === "assigned"
-                    ? "bg-[#0d4038] text-[#f3d284]"
-                    : "bg-slate-200 text-slate-700"
+                    ? "bg-[#3d4d30] text-[#fbeed8]"
+                    : "bg-[#e9dcc4] text-[#28331f]"
                 }`}
               >
                 {stats.portfolioAssigned}
@@ -393,7 +393,7 @@ export function PortfoliosView() {
                               [p.id]: e.target.checked,
                             }))
                           }
-                          className="h-3.5 w-3.5 rounded border-slate-300 text-[#06332d] focus:ring-[#06332d]"
+                          className="h-3.5 w-3.5 rounded border-[#d6c5a7] text-[#5e1412] focus:ring-[#5e1412]"
                         />
                         Send email
                       </label>
@@ -401,9 +401,9 @@ export function PortfoliosView() {
                         <button
                           type="submit"
                           disabled={isBusy}
-                          className="inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-[#062a25] px-3.5 py-2 text-sm font-medium text-white transition-colors hover:bg-[#0b3b34] disabled:opacity-50"
+                          className="inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-[#5e1412] px-3.5 py-2 text-sm font-medium text-[#fbeed8] transition-colors hover:bg-[#490f0d] disabled:opacity-50"
                         >
-                          <CheckCircle2 className="h-4 w-4 text-[#f3d284]" />
+                          <CheckCircle2 className="h-4 w-4 text-[#fbeed8]" />
                           {isBusy
                             ? sendChecked
                               ? "Sending…"
@@ -431,7 +431,7 @@ export function PortfoliosView() {
                     <div className="flex flex-1 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                       <div>
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="rounded-md bg-[#06332d] px-2.5 py-1 text-xs font-semibold text-[#f3d284]">
+                          <span className="rounded-md bg-[#28331f] px-2.5 py-1 text-xs font-semibold text-[#fbeed8]">
                             {p.committee}
                           </span>
                           <span className="text-sm font-semibold text-slate-900">
@@ -457,9 +457,9 @@ export function PortfoliosView() {
                         <button
                           type="button"
                           onClick={() => setMailModalParticipant(p)}
-                          className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#062a25] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#0b3b34]"
+                          className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#5e1412] px-3 py-1.5 text-xs font-medium text-[#fbeed8] hover:bg-[#490f0d]"
                         >
-                          <Mail className="h-3.5 w-3.5 text-[#f3d284]" />
+                          <Mail className="h-3.5 w-3.5 text-[#fbeed8]" />
                           {p.portfolioEmailSentCount > 0
                             ? "Resend Mail"
                             : "Send Mail"}

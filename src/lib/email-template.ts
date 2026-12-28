@@ -2,7 +2,7 @@ import { getCommitteeFullName } from "./committees";
 
 export const DEFAULT_EVENT_NAME = "CMRIT MUN Chapter II";
 export const DEFAULT_EVENT_MOTTO = "Verity. Voice. Vision.";
-export const DEFAULT_EVENT_DATES = "28th – 30th January 2027";
+export const DEFAULT_EVENT_DATES = "28 · 29 · 30 December";
 export const DEFAULT_BANNER_URL = "/cmrit-mun-banner.jpg";
 export const DEFAULT_CONFIRMATION_FORM_URL =
   "https://forms.gle/dBmouCByCr2F6nbo8";
@@ -20,7 +20,7 @@ export const DEFAULT_EMAIL_SUBJECT_TEMPLATE =
 export const DEFAULT_EMAIL_BODY_TEMPLATE = [
   "Dear {{name}},",
   "",
-  "Warm greetings from the Secretariat of {{eventName}} (28th – 30th January 2027).",
+  "Warm greetings from the Secretariat of {{eventName}} (28 · 29 · 30 December).",
   "",
   "We are pleased to confirm that your registration has been recorded for {{committeeFull}} ({{committee}}). To secure your seat and proceed to portfolio assignment, please complete your registration fee via bank transfer using the official account details below, and then submit the payment confirmation form:",
   "",
@@ -42,7 +42,7 @@ export const DEFAULT_PORTFOLIO_EMAIL_SUBJECT_TEMPLATE =
 export const DEFAULT_PORTFOLIO_EMAIL_BODY_TEMPLATE = [
   "Dear {{name}},",
   "",
-  "Congratulations! Your payment has been verified and your official allocation for {{eventName}} (28th – 30th January 2027) is now confirmed.",
+  "Congratulations! Your payment has been verified and your official allocation for {{eventName}} (28 · 29 · 30 December) is now confirmed.",
   "",
   "{{allocationCard}}",
   "",
@@ -117,10 +117,10 @@ function wrapLetterheadHtml(params: {
   const candidateBanner = params.bannerSrc?.trim() ?? DEFAULT_BANNER_URL;
   const bannerHtml = isSafeBannerSrc(candidateBanner)
     ? `<img src="${escapeHtml(candidateBanner)}" alt="${safeEventName} — ${DEFAULT_EVENT_MOTTO} (${DEFAULT_EVENT_DATES})" style="display:block;width:100%;max-width:600px;height:auto;border:0;" />`
-    : `<div style="padding:28px 32px 22px;text-align:center;background:#06332d;">
-        <p style="margin:0;font-family:Georgia,'Times New Roman',serif;font-size:26px;font-weight:700;letter-spacing:0.06em;color:#e7ba5a;">${safeEventName}</p>
-        <p style="margin:6px 0 0;font-family:Georgia,'Times New Roman',serif;font-size:13px;letter-spacing:0.16em;color:#f3d284;text-transform:uppercase;">${DEFAULT_EVENT_MOTTO}</p>
-        <p style="margin:8px 0 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:11px;letter-spacing:0.14em;color:#d1e7e2;text-transform:uppercase;">${DEFAULT_EVENT_DATES}</p>
+    : `<div style="padding:28px 32px 22px;text-align:center;background:#28331f;">
+        <p style="margin:0;font-family:Georgia,'Times New Roman',serif;font-size:26px;font-weight:700;letter-spacing:0.06em;color:#fbeed8;">${safeEventName}</p>
+        <p style="margin:6px 0 0;font-family:Georgia,'Times New Roman',serif;font-size:13px;letter-spacing:0.16em;color:#e8c468;text-transform:uppercase;">${DEFAULT_EVENT_MOTTO}</p>
+        <p style="margin:8px 0 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:11px;letter-spacing:0.14em;color:#fbeed8;text-transform:uppercase;">${DEFAULT_EVENT_DATES}</p>
       </div>`;
 
   return `<!DOCTYPE html>
@@ -130,33 +130,33 @@ function wrapLetterheadHtml(params: {
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>${escapeHtml(params.subject)}</title>
   </head>
-  <body style="margin:0;padding:24px 12px;background:#eceae4;font-family:Georgia,'Times New Roman',serif;">
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #c9c0aa;border-radius:4px;overflow:hidden;">
+  <body style="margin:0;padding:24px 12px;background:#fbeed8;font-family:Georgia,'Times New Roman',serif;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;margin:0 auto;background:#fffcf6;border:1px solid #d9c7aa;border-radius:4px;overflow:hidden;">
       <tr>
-        <td style="padding:0;background:#06332d;font-size:0;line-height:0;">
+        <td style="padding:0;background:#28331f;font-size:0;line-height:0;">
           ${bannerHtml}
         </td>
       </tr>
       <tr>
-        <td style="padding:10px 18px;background:#06332d;border-top:2px solid #c59b3b;border-bottom:2px solid #c59b3b;text-align:center;">
-          <p style="margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:10px;font-weight:600;letter-spacing:0.12em;text-transform:uppercase;color:#f3d284;white-space:nowrap;">${escapeHtml(params.noticeLabel)}</p>
+        <td style="padding:10px 18px;background:#5e1412;border-top:2px solid #fbeed8;border-bottom:2px solid #28331f;text-align:center;">
+          <p style="margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:10px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:#fbeed8;white-space:nowrap;">${escapeHtml(params.noticeLabel)}</p>
         </td>
       </tr>
       <tr>
-        <td style="padding:28px 32px 24px;">
+        <td style="padding:28px 32px 24px;background:#fffcf6;">
           ${params.bodyHtml}
         </td>
       </tr>
       <tr>
-        <td style="padding:16px 32px;background:#faf8f4;border-top:1px solid #e2dac8;text-align:center;">
-          <p style="margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:11px;line-height:1.5;color:#64748b;">
+        <td style="padding:16px 32px;background:#fbeed8;border-top:1px solid #dec9a6;text-align:center;">
+          <p style="margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:11px;line-height:1.5;color:#28331f;">
             This is an official communication from the Secretariat of <strong>${safeEventName}</strong> (${DEFAULT_EVENT_DATES}).<br />
             ${escapeHtml(params.footerLine)}
           </p>
         </td>
       </tr>
       <tr>
-        <td style="height:5px;background:#06332d;font-size:0;line-height:0;">&nbsp;</td>
+        <td style="height:5px;background:#28331f;font-size:0;line-height:0;">&nbsp;</td>
       </tr>
     </table>
   </body>
@@ -270,63 +270,63 @@ export function renderFormalPaymentEmail(
     .split(/\r?\n/)
     .some((line) => line.trim() === "{{paymentLink}}");
 
-  const summaryTableHtml = `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:20px 0 16px;border:1px solid #d9d3c3;border-radius:4px;border-collapse:separate;background:#faf8f4;">
+  const summaryTableHtml = `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:20px 0 16px;border:1px solid #dec9a6;border-radius:4px;border-collapse:separate;background:#fffaf0;">
     <tr>
-      <td colspan="2" style="padding:9px 16px;background:#efebe0;border-bottom:1px solid #d9d3c3;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:11px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:#06332d;">
+      <td colspan="2" style="padding:9px 16px;background:#fbeed8;border-bottom:1px solid #dec9a6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:11px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:#28331f;">
         Delegate Registration Summary
       </td>
     </tr>
     <tr>
-      <td style="padding:8px 16px;border-bottom:1px solid #e7e1d4;width:36%;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;font-weight:600;color:#475569;">Participant Name</td>
-      <td style="padding:8px 16px;border-bottom:1px solid #e7e1d4;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;color:#0f172a;font-weight:600;">${safeName}</td>
+      <td style="padding:8px 16px;border-bottom:1px solid #efe2cb;width:36%;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;font-weight:600;color:#4f5b44;">Participant Name</td>
+      <td style="padding:8px 16px;border-bottom:1px solid #efe2cb;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;color:#28331f;font-weight:600;">${safeName}</td>
     </tr>
     <tr>
-      <td style="padding:8px 16px;border-bottom:1px solid #e7e1d4;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;font-weight:600;color:#475569;">Committee</td>
-      <td style="padding:8px 16px;border-bottom:1px solid #e7e1d4;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;color:#0f172a;">
-        <span style="display:inline-block;background:#06332d;color:#f3d284;font-size:11px;font-weight:700;letter-spacing:0.06em;padding:2px 8px;border-radius:3px;margin-right:6px;">${safeCommitteeCode}</span>
-        <span style="color:#334155;font-size:12px;">${safeCommitteeFull}</span>
+      <td style="padding:8px 16px;border-bottom:1px solid #efe2cb;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;font-weight:600;color:#4f5b44;">Committee</td>
+      <td style="padding:8px 16px;border-bottom:1px solid #efe2cb;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;color:#28331f;">
+        <span style="display:inline-block;background:#28331f;color:#fbeed8;font-size:11px;font-weight:700;letter-spacing:0.06em;padding:2px 8px;border-radius:3px;margin-right:6px;">${safeCommitteeCode}</span>
+        <span style="color:#3e4934;font-size:12px;">${safeCommitteeFull}</span>
       </td>
     </tr>
     <tr>
-      <td style="padding:8px 16px;border-bottom:1px solid #e7e1d4;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;font-weight:600;color:#475569;">Email Address</td>
-      <td style="padding:8px 16px;border-bottom:1px solid #e7e1d4;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;color:#0f172a;">${safeEmail}</td>
+      <td style="padding:8px 16px;border-bottom:1px solid #efe2cb;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;font-weight:600;color:#4f5b44;">Email Address</td>
+      <td style="padding:8px 16px;border-bottom:1px solid #efe2cb;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;color:#28331f;">${safeEmail}</td>
     </tr>
     <tr>
-      <td style="padding:8px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;font-weight:600;color:#475569;">Phone Number</td>
-      <td style="padding:8px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;color:#0f172a;">${safePhone}</td>
+      <td style="padding:8px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;font-weight:600;color:#4f5b44;">Phone Number</td>
+      <td style="padding:8px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;color:#28331f;">${safePhone}</td>
     </tr>
   </table>`;
 
-  const bankDetailsHtml = `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 22px;border:1px solid #c59b3b;border-radius:4px;border-collapse:separate;background:#fcf9f1;">
+  const bankDetailsHtml = `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 22px;border:1px solid #28331f;border-radius:4px;border-collapse:separate;background:#fffaf0;">
     <tr>
-      <td colspan="2" style="padding:10px 16px;background:#06332d;border-bottom:2px solid #c59b3b;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:11px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:#f3d284;">
+      <td colspan="2" style="padding:10px 16px;background:#28331f;border-bottom:3px solid #5e1412;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:11px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:#fbeed8;">
         Step 1 &middot; Official Bank Transfer Details
       </td>
     </tr>
     <tr>
-      <td style="padding:9px 16px;border-bottom:1px solid #e9e0c9;width:36%;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;font-weight:600;color:#52525b;">Bank Name</td>
-      <td style="padding:9px 16px;border-bottom:1px solid #e9e0c9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;font-weight:700;color:#0f172a;">${safeBankName}</td>
+      <td style="padding:9px 16px;border-bottom:1px solid #efe2cb;width:36%;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;font-weight:600;color:#4f5b44;">Bank Name</td>
+      <td style="padding:9px 16px;border-bottom:1px solid #efe2cb;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;font-weight:700;color:#28331f;">${safeBankName}</td>
     </tr>
     <tr>
-      <td style="padding:9px 16px;border-bottom:1px solid #e9e0c9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;font-weight:600;color:#52525b;">Account Name</td>
-      <td style="padding:9px 16px;border-bottom:1px solid #e9e0c9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;font-weight:600;color:#0f172a;">${safeAccountName}</td>
+      <td style="padding:9px 16px;border-bottom:1px solid #efe2cb;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;font-weight:600;color:#4f5b44;">Account Name</td>
+      <td style="padding:9px 16px;border-bottom:1px solid #efe2cb;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;font-weight:600;color:#28331f;">${safeAccountName}</td>
     </tr>
     <tr>
-      <td style="padding:9px 16px;border-bottom:1px solid #e9e0c9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;font-weight:600;color:#52525b;">Account No.</td>
-      <td style="padding:9px 16px;border-bottom:1px solid #e9e0c9;font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:14px;font-weight:700;letter-spacing:0.06em;color:#06332d;">${safeAccountNumber}</td>
+      <td style="padding:9px 16px;border-bottom:1px solid #efe2cb;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;font-weight:600;color:#4f5b44;">Account No.</td>
+      <td style="padding:9px 16px;border-bottom:1px solid #efe2cb;font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:14px;font-weight:700;letter-spacing:0.06em;color:#5e1412;">${safeAccountNumber}</td>
     </tr>
     <tr>
-      <td style="padding:9px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;font-weight:600;color:#52525b;">IFSC Code</td>
-      <td style="padding:9px 16px;font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:14px;font-weight:700;letter-spacing:0.06em;color:#06332d;">${safeIfscCode}</td>
+      <td style="padding:9px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;font-weight:600;color:#4f5b44;">IFSC Code</td>
+      <td style="padding:9px 16px;font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:14px;font-weight:700;letter-spacing:0.06em;color:#5e1412;">${safeIfscCode}</td>
     </tr>
   </table>`;
 
-  const confirmationFormHtml = `<div style="margin:0 0 24px;text-align:center;padding:18px 20px;background:#f4f7f6;border:1px solid #d5e2de;border-radius:4px;">
-    <p style="margin:0 0 12px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:11px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:#06332d;">
+  const confirmationFormHtml = `<div style="margin:0 0 24px;text-align:center;padding:18px 20px;background:#fbeed8;border:1px solid #d9c3a0;border-radius:4px;">
+    <p style="margin:0 0 12px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:11px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:#28331f;">
       Step 2 &middot; Submit Payment Confirmation Form
     </p>
-    <a href="${safePaymentLink}" target="_blank" rel="noopener noreferrer" style="display:inline-block;background:#06332d;color:#f8fafc;text-decoration:none;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;padding:13px 28px;border-radius:4px;border:1px solid #c59b3b;">Confirm Your Payment</a>
-    <p style="margin:10px 0 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;color:#475569;word-break:break-all;">Direct link: <a href="${safePaymentLink}" target="_blank" rel="noopener noreferrer" style="color:#06332d;font-weight:600;text-decoration:underline;">${safePaymentLink}</a></p>
+    <a href="${safePaymentLink}" target="_blank" rel="noopener noreferrer" style="display:inline-block;background:#5e1412;color:#fbeed8;text-decoration:none;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;padding:13px 28px;border-radius:4px;border:1px solid #28331f;">Confirm Your Payment</a>
+    <p style="margin:10px 0 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;color:#4f5b44;word-break:break-all;">Direct link: <a href="${safePaymentLink}" target="_blank" rel="noopener noreferrer" style="color:#5e1412;font-weight:600;text-decoration:underline;">${safePaymentLink}</a></p>
   </div>`;
 
   const actionSectionHtml = `${summaryTableHtml}\n${bankDetailsHtml}\n${confirmationFormHtml}`;
@@ -347,16 +347,16 @@ export function renderFormalPaymentEmail(
       const lines = trimmed.split(/\r?\n/).map((line) =>
         escapeHtml(line).replace(PLACEHOLDER_REGEX, (_, key: PlaceholderKey) => {
           if (key === "paymentLink") {
-            return `<a href="${safePaymentLink}" target="_blank" rel="noopener noreferrer" style="color:#06332d;font-weight:600;text-decoration:underline;word-break:break-all;">${safePaymentLink}</a>`;
+            return `<a href="${safePaymentLink}" target="_blank" rel="noopener noreferrer" style="color:#5e1412;font-weight:600;text-decoration:underline;word-break:break-all;">${safePaymentLink}</a>`;
           }
           if (key === "committee") {
-            return `<strong>${safeCommitteeCode}</strong>`;
+            return `<strong style="color:#28331f;">${safeCommitteeCode}</strong>`;
           }
           return escapeHtml(resolved[key]);
         })
       );
 
-      return `<p style="margin:0 0 15px;font-family:Georgia,'Times New Roman',serif;font-size:15px;line-height:1.7;color:#1e293b;">${lines.join("<br />")}</p>`;
+      return `<p style="margin:0 0 15px;font-family:Georgia,'Times New Roman',serif;font-size:15px;line-height:1.7;color:#28331f;">${lines.join("<br />")}</p>`;
     })
     .filter(Boolean)
     .join("\n");
@@ -430,34 +430,34 @@ export function renderFormalPortfolioEmail(
   const safeCommitteeFull = escapeHtml(resolved.committeeFull);
   const safePortfolio = escapeHtml(resolved.portfolio);
 
-  const allocationCardHtml = `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:22px 0;border:1px solid #c59b3b;border-radius:4px;border-collapse:separate;background:#fcf9f1;">
+  const allocationCardHtml = `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:22px 0;border:1px solid #28331f;border-radius:4px;border-collapse:separate;background:#fffaf0;">
     <tr>
-      <td colspan="2" style="padding:10px 16px;background:#06332d;border-bottom:2px solid #c59b3b;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:11px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:#f3d284;">
+      <td colspan="2" style="padding:10px 16px;background:#28331f;border-bottom:3px solid #5e1412;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:11px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:#fbeed8;">
         Official Allocation Details
       </td>
     </tr>
     <tr>
-      <td style="padding:9px 16px;border-bottom:1px solid #e9e0c9;width:36%;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;font-weight:600;color:#52525b;">Delegate Name</td>
-      <td style="padding:9px 16px;border-bottom:1px solid #e9e0c9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;font-weight:600;color:#0f172a;">${safeName}</td>
+      <td style="padding:9px 16px;border-bottom:1px solid #efe2cb;width:36%;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;font-weight:600;color:#4f5b44;">Delegate Name</td>
+      <td style="padding:9px 16px;border-bottom:1px solid #efe2cb;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;font-weight:600;color:#28331f;">${safeName}</td>
     </tr>
     <tr>
-      <td style="padding:9px 16px;border-bottom:1px solid #e9e0c9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;font-weight:600;color:#52525b;">Committee</td>
-      <td style="padding:9px 16px;border-bottom:1px solid #e9e0c9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;color:#0f172a;">
-        <span style="display:inline-block;background:#06332d;color:#f3d284;font-size:11px;font-weight:700;letter-spacing:0.06em;padding:2px 8px;border-radius:3px;margin-right:6px;">${safeCommitteeCode}</span>
-        <span style="color:#334155;font-size:12px;">${safeCommitteeFull}</span>
+      <td style="padding:9px 16px;border-bottom:1px solid #efe2cb;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;font-weight:600;color:#4f5b44;">Committee</td>
+      <td style="padding:9px 16px;border-bottom:1px solid #efe2cb;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;color:#28331f;">
+        <span style="display:inline-block;background:#28331f;color:#fbeed8;font-size:11px;font-weight:700;letter-spacing:0.06em;padding:2px 8px;border-radius:3px;margin-right:6px;">${safeCommitteeCode}</span>
+        <span style="color:#3e4934;font-size:12px;">${safeCommitteeFull}</span>
       </td>
     </tr>
     <tr>
-      <td style="padding:12px 16px;border-bottom:1px solid #e9e0c9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;font-weight:600;color:#52525b;">Allotted Portfolio</td>
-      <td style="padding:12px 16px;border-bottom:1px solid #e9e0c9;font-family:Georgia,'Times New Roman',serif;font-size:18px;font-weight:700;color:#06332d;">${safePortfolio}</td>
+      <td style="padding:12px 16px;border-bottom:1px solid #efe2cb;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;font-weight:600;color:#4f5b44;">Allotted Portfolio</td>
+      <td style="padding:12px 16px;border-bottom:1px solid #efe2cb;font-family:Georgia,'Times New Roman',serif;font-size:18px;font-weight:700;color:#5e1412;">${safePortfolio}</td>
     </tr>
     <tr>
-      <td style="padding:9px 16px;border-bottom:1px solid #e9e0c9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;font-weight:600;color:#52525b;">Email / Phone</td>
-      <td style="padding:9px 16px;border-bottom:1px solid #e9e0c9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;color:#334155;">${safeEmail} &middot; ${safePhone}</td>
+      <td style="padding:9px 16px;border-bottom:1px solid #efe2cb;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;font-weight:600;color:#4f5b44;">Email / Phone</td>
+      <td style="padding:9px 16px;border-bottom:1px solid #efe2cb;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;color:#3e4934;">${safeEmail} &middot; ${safePhone}</td>
     </tr>
     <tr>
-      <td style="padding:9px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;font-weight:600;color:#52525b;">Status</td>
-      <td style="padding:9px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;font-weight:700;color:#047857;">Confirmed &amp; Allotted</td>
+      <td style="padding:9px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;font-weight:600;color:#4f5b44;">Status</td>
+      <td style="padding:9px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;font-weight:700;color:#28331f;">Confirmed &amp; Allotted</td>
     </tr>
   </table>`;
 
@@ -483,14 +483,14 @@ export function renderFormalPortfolioEmail(
               return allocationCardHtml;
             }
             if (key === "committee" || key === "portfolio") {
-              return `<strong>${escapeHtml(resolved[key])}</strong>`;
+              return `<strong style="color:#5e1412;">${escapeHtml(resolved[key])}</strong>`;
             }
             return escapeHtml(resolved[key]);
           }
         )
       );
 
-      return `<p style="margin:0 0 15px;font-family:Georgia,'Times New Roman',serif;font-size:15px;line-height:1.7;color:#1e293b;">${lines.join("<br />")}</p>`;
+      return `<p style="margin:0 0 15px;font-family:Georgia,'Times New Roman',serif;font-size:15px;line-height:1.7;color:#28331f;">${lines.join("<br />")}</p>`;
     })
     .filter(Boolean)
     .join("\n");

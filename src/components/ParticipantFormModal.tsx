@@ -267,7 +267,7 @@ function ParticipantFormBody({
             type="button"
             disabled={submitting !== null}
             onClick={() => void handleSubmit(false)}
-            className="inline-flex items-center gap-2 rounded-lg bg-[#0f172a] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-slate-800 disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-lg bg-[#28331f] px-4 py-2 text-sm font-medium text-[#fbeed8] transition-colors hover:bg-[#354329] disabled:opacity-50"
           >
             <Save className="h-4 w-4" />
             {submitting === "save" ? "Saving…" : "Save Changes"}
@@ -287,9 +287,9 @@ function ParticipantFormBody({
               type="button"
               disabled={submitting !== null}
               onClick={() => void handleSubmit(true)}
-              className="inline-flex items-center gap-2 rounded-lg bg-[#0f172a] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-slate-800 disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-lg bg-[#5e1412] px-4 py-2 text-sm font-medium text-[#fbeed8] transition-colors hover:bg-[#490f0d] disabled:opacity-50"
             >
-              <Send className="h-4 w-4 text-[#f3d284]" />
+              <Send className="h-4 w-4 text-[#fbeed8]" />
               {submitting === "send"
                 ? "Sending…"
                 : isPreview

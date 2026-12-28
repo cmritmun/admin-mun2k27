@@ -26,7 +26,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full bg-[#f6f7f9] text-slate-900">
+      <body className="min-h-full bg-[#f7eedf] text-[#28331f]">
         <AppProvider>
           <AppShell>{children}</AppShell>
         </AppProvider>

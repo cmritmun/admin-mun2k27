@@ -105,8 +105,8 @@ export function EmailLogsView() {
                         <span
                           className={`inline-flex shrink-0 items-center rounded px-1.5 py-0.5 text-[10px] font-semibold tracking-wider uppercase ${
                             log.emailType === "portfolio"
-                              ? "bg-[#06332d] text-[#f3d284]"
-                              : "bg-slate-100 text-slate-700"
+                              ? "bg-[#5e1412] text-[#fbeed8]"
+                              : "bg-[#28331f] text-[#fbeed8]"
                           }`}
                         >
                           {log.emailType === "portfolio"
@@ -195,7 +195,7 @@ export function EmailLogsView() {
                   title="Full logged email"
                   sandbox=""
                   srcDoc={selectedHtml ?? ""}
-                  className="h-96 w-full bg-[#eceae4]"
+                  className="h-96 w-full bg-[#fbeed8]"
                 />
               )}
             </div>

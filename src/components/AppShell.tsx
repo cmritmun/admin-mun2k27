@@ -41,19 +41,19 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="min-h-screen bg-[#f6f7f9] text-slate-900 md:flex">
+    <div className="min-h-screen bg-[#f7eedf] text-[#28331f] md:flex">
       {/* Desktop Sidebar */}
-      <aside className="hidden w-60 shrink-0 flex-col bg-[#062a25] text-emerald-50 md:flex md:sticky md:top-0 md:h-screen">
-        <div className="flex items-center gap-3 border-b border-[#0f453d] px-5 py-5">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#0b3b34] text-[#f3d284] shadow-sm ring-1 ring-[#c59b3b]/60">
+      <aside className="hidden w-60 shrink-0 flex-col bg-[#28331f] text-[#fbeed8] md:flex md:sticky md:top-0 md:h-screen">
+        <div className="flex items-center gap-3 border-b border-[#3d4d30] px-5 py-5">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#5e1412] text-[#fbeed8] shadow-sm ring-1 ring-[#fbeed8]/30">
             <Globe2 className="h-5 w-5" />
           </div>
           <div className="min-w-0">
-            <p className="truncate text-sm font-semibold tracking-tight text-white">
+            <p className="truncate text-sm font-semibold tracking-tight text-[#fbeed8]">
               CMRIT MUN
             </p>
-            <p className="truncate text-xs text-[#e5c16a]">
-              Chapter II · Jan 2027
+            <p className="truncate text-xs text-[#fbeed8]/75">
+              Chapter II · Dec 28–30
             </p>
           </div>
         </div>
@@ -72,22 +72,22 @@ export function AppShell({ children }: { children: ReactNode }) {
                 prefetch={true}
                 className={`group flex items-center justify-between rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
                   active
-                    ? "bg-[#0d4038] text-white shadow-sm ring-1 ring-[#c59b3b]/40"
-                    : "text-emerald-100/80 hover:bg-[#0b3831] hover:text-white"
+                    ? "bg-[#5e1412] text-[#fbeed8] shadow-sm ring-1 ring-[#fbeed8]/20"
+                    : "text-[#fbeed8]/80 hover:bg-[#354329] hover:text-[#fbeed8]"
                 }`}
               >
                 <span className="flex items-center gap-3">
                   <Icon
                     className={`h-4 w-4 ${
                       active
-                        ? "text-[#f3d284]"
-                        : "text-emerald-200/60 group-hover:text-emerald-100"
+                        ? "text-[#fbeed8]"
+                        : "text-[#fbeed8]/60 group-hover:text-[#fbeed8]"
                     }`}
                   />
                   {label}
                 </span>
                 {pendingCount > 0 && (
-                  <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-amber-500/20 px-1.5 py-0.5 text-[11px] font-semibold text-amber-300 tabular-nums ring-1 ring-amber-400/30">
+                  <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-[#fbeed8] px-1.5 py-0.5 text-[11px] font-bold text-[#5e1412] tabular-nums">
                     {pendingCount}
                   </span>
                 )}
@@ -96,8 +96,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           })}
         </nav>
 
-        <div className="border-t border-[#0f453d] p-4">
-          <div className="rounded-lg bg-[#0b3831] p-3 ring-1 ring-[#16544b]">
+        <div className="border-t border-[#3d4d30] p-4">
+          <div className="rounded-lg bg-[#1f2818] p-3 ring-1 ring-[#3d4d30]">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
                 Mail Delivery
@@ -137,9 +137,9 @@ export function AppShell({ children }: { children: ReactNode }) {
             type="button"
             disabled={signingOut}
             onClick={() => void handleLogout()}
-            className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border border-[#16544b] bg-[#0b3831]/60 px-3 py-2 text-xs font-medium text-emerald-100 transition-colors hover:bg-[#0f4a41] hover:text-white disabled:opacity-50"
+            className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border border-[#4a5b3b] bg-[#354329]/70 px-3 py-2 text-xs font-medium text-[#fbeed8] transition-colors hover:bg-[#5e1412] hover:border-[#5e1412] disabled:opacity-50"
           >
-            <LogOut className="h-3.5 w-3.5 text-[#f3d284]" />
+            <LogOut className="h-3.5 w-3.5 text-[#fbeed8]" />
             {signingOut ? "Signing out…" : "Sign out"}
           </button>
         </div>
@@ -147,13 +147,13 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {/* Mobile Top Nav */}
       <div className="flex flex-col flex-1 min-w-0">
-        <header className="sticky top-0 z-30 border-b border-slate-200 bg-white md:hidden">
+        <header className="sticky top-0 z-30 border-b border-[#e4d4b7] bg-[#fffcf6] md:hidden">
           <div className="flex items-center justify-between px-4 py-3">
             <div className="flex items-center gap-2.5">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0f172a] text-white">
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#28331f] text-[#fbeed8]">
                 <Globe2 className="h-4 w-4" />
               </div>
-              <span className="text-sm font-semibold text-slate-900">
+              <span className="text-sm font-semibold text-[#28331f]">
                 CMRIT MUN Ch. II
               </span>
             </div>
@@ -192,8 +192,8 @@ export function AppShell({ children }: { children: ReactNode }) {
                   href={href}
                   className={`flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium ${
                     active
-                      ? "bg-[#0f172a] text-white"
-                      : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                      ? "bg-[#5e1412] text-[#fbeed8]"
+                      : "bg-[#fbeed8] text-[#28331f] hover:bg-[#efe0c4]"
                   }`}
                 >
                   {label}

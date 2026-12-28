@@ -105,7 +105,7 @@ export const settings = pgTable("settings", {
   portfolioEmailBodyTemplate: text("portfolio_email_body_template")
     .notNull()
     .default(
-      "Dear {{name}},\n\nCongratulations! Your payment has been verified and your official allocation for {{eventName}} (28th – 30th January 2027) is now confirmed.\n\n{{allocationCard}}\n\nFurther details including your committee Background Guide, Rules of Procedure, and reporting schedule will be shared shortly. Please review your allotment carefully and reach out by replying to this email if you have any questions.\n\nWe look forward to welcoming you to committee sessions.\n\nYours sincerely,\nThe Secretariat\n{{eventName}}\nVerity. Voice. Vision."
+      "Dear {{name}},\n\nCongratulations! Your payment has been verified and your official allocation for {{eventName}} (28 · 29 · 30 December) is now confirmed.\n\n{{allocationCard}}\n\nFurther details including your committee Background Guide, Rules of Procedure, and reporting schedule will be shared shortly. Please review your allotment carefully and reach out by replying to this email if you have any questions.\n\nWe look forward to welcoming you to committee sessions.\n\nYours sincerely,\nThe Secretariat\n{{eventName}}\nVerity. Voice. Vision."
     ),
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()
