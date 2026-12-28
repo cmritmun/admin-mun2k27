@@ -5,11 +5,12 @@ import { usePathname } from "next/navigation";
 import {
   Briefcase,
   Globe2,
+  LogOut,
   Mail,
   Settings,
   Users,
 } from "lucide-react";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useAppContext } from "./AppProvider";
 
 const NAV_ITEMS = [
@@ -22,8 +23,22 @@ const NAV_ITEMS = [
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const { stats, emailConfig } = useAppContext();
+  const [signingOut, setSigningOut] = useState(false);
+
+  if (pathname === "/login") {
+    return <>{children}</>;
+  }
 
   const isPreview = emailConfig?.mode === "preview";
+
+  async function handleLogout() {
+    setSigningOut(true);
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+    } finally {
+      window.location.assign("/login");
+    }
+  }
 
   return (
     <div className="min-h-screen bg-[#f6f7f9] text-slate-900 md:flex">
@@ -118,6 +133,15 @@ export function AppShell({ children }: { children: ReactNode }) {
                 : emailConfig?.fromAddress ?? "Connected to Neon Postgres"}
             </p>
           </div>
+          <button
+            type="button"
+            disabled={signingOut}
+            onClick={() => void handleLogout()}
+            className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border border-[#16544b] bg-[#0b3831]/60 px-3 py-2 text-xs font-medium text-emerald-100 transition-colors hover:bg-[#0f4a41] hover:text-white disabled:opacity-50"
+          >
+            <LogOut className="h-3.5 w-3.5 text-[#f3d284]" />
+            {signingOut ? "Signing out…" : "Sign out"}
+          </button>
         </div>
       </aside>
 
@@ -133,17 +157,28 @@ export function AppShell({ children }: { children: ReactNode }) {
                 CMRIT MUN Ch. II
               </span>
             </div>
-            {emailConfig && (
-              <span
-                className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                  isPreview
-                    ? "bg-amber-50 text-amber-800 ring-1 ring-amber-200"
-                    : "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200"
-                }`}
+            <div className="flex items-center gap-2">
+              {emailConfig && (
+                <span
+                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                    isPreview
+                      ? "bg-amber-50 text-amber-800 ring-1 ring-amber-200"
+                      : "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200"
+                  }`}
+                >
+                  {isPreview ? "Preview Mode" : "SMTP Live"}
+                </span>
+              )}
+              <button
+                type="button"
+                disabled={signingOut}
+                onClick={() => void handleLogout()}
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
               >
-                {isPreview ? "Preview Mode" : "SMTP Live"}
-              </span>
-            )}
+                <LogOut className="h-3.5 w-3.5" />
+                Sign out
+              </button>
+            </div>
           </div>
           <nav className="flex gap-1 overflow-x-auto px-3 pb-2.5">
             {NAV_ITEMS.map(({ href, label }) => {

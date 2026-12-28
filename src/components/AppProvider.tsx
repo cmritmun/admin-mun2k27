@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import {
   createContext,
   useCallback,
@@ -81,6 +82,9 @@ function computeStats(rows: ParticipantDTO[]): StatsDTO {
 }
 
 export function AppProvider({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  const isLoginPage = pathname === "/login";
+
   const [participants, setParticipants] = useState<ParticipantDTO[]>([]);
   const [participantsLoaded, setParticipantsLoaded] = useState(false);
   const [settings, setSettingsState] = useState<SettingsDTO | null>(null);
@@ -232,6 +236,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    if (isLoginPage) return;
+
     let active = true;
     Promise.all([
       fetch("/api/participants", { cache: "no-store" }).then((r) =>
@@ -264,7 +270,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [isLoginPage]);
 
   const contextValue = useMemo(
     () => ({
