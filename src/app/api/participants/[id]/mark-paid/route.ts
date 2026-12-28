@@ -2,7 +2,6 @@ import { eq, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { getDb } from "@/db";
 import { participants } from "@/db/schema";
-import { getDashboardStats } from "@/lib/data";
 import { uuidSchema } from "@/lib/validation";
 
 export async function POST(
@@ -36,8 +35,7 @@ export async function POST(
       );
     }
 
-    const stats = await getDashboardStats();
-    return NextResponse.json({ participant: updated, stats });
+    return NextResponse.json({ participant: updated });
   } catch (err) {
     console.error("POST /api/participants/[id]/mark-paid failed:", err);
     return NextResponse.json(

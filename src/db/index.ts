@@ -1,10 +1,11 @@
 import { attachDatabasePool } from "@vercel/functions";
-import { drizzle } from "drizzle-orm/node-postgres";
+import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import * as schema from "./schema";
 
 declare global {
   var __munadminPgPool: Pool | undefined;
+  var __munadminDrizzleDb: NodePgDatabase<typeof schema> | undefined;
 }
 
 function getPool(): Pool {
@@ -19,20 +20,22 @@ function getPool(): Pool {
 
   const pool = new Pool({
     connectionString,
-    max: 5,
-    idleTimeoutMillis: 30_000,
+    max: 10,
+    idleTimeoutMillis: 60_000,
     connectionTimeoutMillis: 10_000,
+    keepAlive: true,
+    keepAliveInitialDelayMillis: 10_000,
   });
 
   attachDatabasePool(pool);
-
-  if (process.env.NODE_ENV !== "production") {
-    globalThis.__munadminPgPool = pool;
-  }
+  globalThis.__munadminPgPool = pool;
 
   return pool;
 }
 
-export function getDb() {
-  return drizzle(getPool(), { schema });
+export function getDb(): NodePgDatabase<typeof schema> {
+  if (!globalThis.__munadminDrizzleDb) {
+    globalThis.__munadminDrizzleDb = drizzle(getPool(), { schema });
+  }
+  return globalThis.__munadminDrizzleDb;
 }

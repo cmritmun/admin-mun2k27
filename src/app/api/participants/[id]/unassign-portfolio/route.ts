@@ -1,8 +1,7 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { getDb } from "@/db";
 import { participants } from "@/db/schema";
-import { getDashboardStats } from "@/lib/data";
 import { uuidSchema } from "@/lib/validation";
 
 export async function POST(
@@ -16,35 +15,25 @@ export async function POST(
 
   try {
     const db = getDb();
-    const [existing] = await db
-      .select()
-      .from(participants)
+    const [updated] = await db
+      .update(participants)
+      .set({
+        portfolio: null,
+        portfolioAssignedAt: null,
+        portfolioStatus: sql`case when ${participants.paymentStatus} = 'paid' then 'pending' else 'none' end`,
+        updatedAt: new Date(),
+      })
       .where(eq(participants.id, id))
-      .limit(1);
+      .returning();
 
-    if (!existing) {
+    if (!updated) {
       return NextResponse.json(
         { error: "Participant not found" },
         { status: 404 }
       );
     }
 
-    const nextPortfolioStatus =
-      existing.paymentStatus === "paid" ? "pending" : "none";
-
-    const [updated] = await db
-      .update(participants)
-      .set({
-        portfolio: null,
-        portfolioAssignedAt: null,
-        portfolioStatus: nextPortfolioStatus,
-        updatedAt: new Date(),
-      })
-      .where(eq(participants.id, id))
-      .returning();
-
-    const stats = await getDashboardStats();
-    return NextResponse.json({ participant: updated, stats });
+    return NextResponse.json({ participant: updated });
   } catch (err) {
     console.error("POST /api/participants/[id]/unassign-portfolio failed:", err);
     return NextResponse.json(

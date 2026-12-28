@@ -2,7 +2,11 @@ import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { getDb } from "@/db";
 import { settings } from "@/db/schema";
-import { ensureSettings } from "@/lib/data";
+import {
+  ensureSettings,
+  invalidateSettingsCache,
+  setSettingsCache,
+} from "@/lib/data";
 import { getEmailConfigStatus } from "@/lib/email";
 import { formatZodError, updateSettingsSchema } from "@/lib/validation";
 
@@ -53,6 +57,12 @@ export async function PATCH(request: Request) {
       })
       .where(eq(settings.id, 1))
       .returning();
+
+    if (updated) {
+      setSettingsCache(updated);
+    } else {
+      invalidateSettingsCache();
+    }
 
     return NextResponse.json({
       settings: updated,

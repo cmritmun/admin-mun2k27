@@ -49,8 +49,8 @@ export interface EmailLogDTO {
   toEmail: string;
   subject: string;
   paymentLink: string;
-  bodyHtml: string;
-  bodyText: string;
+  bodyHtml?: string;
+  bodyText?: string;
   deliveryMode: EmailDeliveryMode;
   status: EmailLogStatus;
   providerMessageId: string | null;

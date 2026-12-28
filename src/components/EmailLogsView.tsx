@@ -1,47 +1,39 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Eye, ExternalLink, RefreshCw } from "lucide-react";
 import { formatDateTime, truncateUrl } from "@/lib/format";
 import type { EmailLogDTO } from "@/lib/types";
+import { useAppContext } from "./AppProvider";
 import { Modal } from "./Modal";
 import { EmailLogStatusBadge } from "./StatusBadges";
 
 export function EmailLogsView() {
-  const [logs, setLogs] = useState<EmailLogDTO[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [selected, setSelected] = useState<EmailLogDTO | null>(null);
+  const { emailLogs, emailLogsLoaded, refreshEmailLogs, loadEmailLogBody } =
+    useAppContext();
 
-  const loadLogs = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await fetch("/api/email-logs", { cache: "no-store" });
-      const data = await res.json();
-      setLogs(data.logs ?? []);
-    } catch {
-      setLogs([]);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const [selected, setSelected] = useState<EmailLogDTO | null>(null);
+  const [selectedHtml, setSelectedHtml] = useState<string | null>(null);
+  const [loadingPreview, setLoadingPreview] = useState(false);
 
   useEffect(() => {
-    let active = true;
-    fetch("/api/email-logs", { cache: "no-store" })
-      .then((res) => res.json())
-      .then((data) => {
-        if (active) setLogs(data.logs ?? []);
-      })
-      .catch(() => {
-        if (active) setLogs([]);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
+    void refreshEmailLogs();
+  }, [refreshEmailLogs]);
+
+  async function handleOpenPreview(log: EmailLogDTO) {
+    setSelected(log);
+    if (log.bodyHtml) {
+      setSelectedHtml(log.bodyHtml);
+      setLoadingPreview(false);
+      return;
+    }
+
+    setSelectedHtml(null);
+    setLoadingPreview(true);
+    const body = await loadEmailLogBody(log.id);
+    setSelectedHtml(body?.bodyHtml ?? "");
+    setLoadingPreview(false);
+  }
 
   return (
     <div className="space-y-6">
@@ -51,12 +43,13 @@ export function EmailLogsView() {
             Email Log
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            Review every payment link email sent, previewed, or failed.
+            Review every payment instructions and portfolio allocation email
+            sent, previewed, or failed.
           </p>
         </div>
         <button
           type="button"
-          onClick={() => void loadLogs()}
+          onClick={() => void refreshEmailLogs({ force: true })}
           className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
         >
           <RefreshCw className="h-4 w-4" />
@@ -66,7 +59,7 @@ export function EmailLogsView() {
 
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
         <div className="overflow-x-auto">
-          {loading ? (
+          {!emailLogsLoaded ? (
             <div className="space-y-3 p-6">
               {[0, 1, 2].map((i) => (
                 <div
@@ -75,14 +68,14 @@ export function EmailLogsView() {
                 />
               ))}
             </div>
-          ) : logs.length === 0 ? (
+          ) : emailLogs.length === 0 ? (
             <div className="px-6 py-16 text-center">
               <p className="text-sm font-medium text-slate-900">
                 No emails logged yet.
               </p>
               <p className="mt-1 text-sm text-slate-500">
-                When you send a payment link to a participant, it will appear
-                here.
+                When you send a payment or portfolio email to a participant, it
+                will appear here.
               </p>
             </div>
           ) : (
@@ -99,7 +92,7 @@ export function EmailLogsView() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {logs.map((log) => (
+                {emailLogs.map((log) => (
                   <tr key={log.id} className="hover:bg-slate-50/60">
                     <td className="px-4 py-3.5">
                       <p className="font-medium text-slate-900">
@@ -155,7 +148,7 @@ export function EmailLogsView() {
                     <td className="px-4 py-3.5 text-right whitespace-nowrap">
                       <button
                         type="button"
-                        onClick={() => setSelected(log)}
+                        onClick={() => void handleOpenPreview(log)}
                         className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
                       >
                         <Eye className="h-3.5 w-3.5" />
@@ -172,7 +165,11 @@ export function EmailLogsView() {
 
       <Modal
         open={selected !== null}
-        onClose={() => setSelected(null)}
+        onClose={() => {
+          setSelected(null);
+          setSelectedHtml(null);
+          setLoadingPreview(false);
+        }}
         title={selected?.subject ?? "Email Preview"}
         description={
           selected
@@ -189,12 +186,18 @@ export function EmailLogsView() {
               </div>
             )}
             <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
-              <iframe
-                title="Full logged email"
-                sandbox=""
-                srcDoc={selected.bodyHtml}
-                className="h-96 w-full bg-[#f8fafc]"
-              />
+              {loadingPreview ? (
+                <div className="flex h-96 items-center justify-center text-sm text-slate-500">
+                  Loading email preview…
+                </div>
+              ) : (
+                <iframe
+                  title="Full logged email"
+                  sandbox=""
+                  srcDoc={selectedHtml ?? ""}
+                  className="h-96 w-full bg-[#eceae4]"
+                />
+              )}
             </div>
           </div>
         )}

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getDashboardStats, sendEmailForParticipant } from "@/lib/data";
+import { sendEmailForParticipant } from "@/lib/data";
 import { formatZodError, sendEmailSchema, uuidSchema } from "@/lib/validation";
 
 export async function POST(
@@ -34,12 +34,10 @@ export async function POST(
       );
     }
 
-    const stats = await getDashboardStats();
     return NextResponse.json({
       participant: result.participant,
       log: result.log,
       delivery: result.delivery,
-      stats,
     });
   } catch (err) {
     console.error("POST /api/participants/[id]/send-email failed:", err);

@@ -15,30 +15,39 @@ export async function GET(request: NextRequest) {
 
   try {
     const db = getDb();
-    const rows = await db
-      .select({
-        id: emailLogs.id,
-        participantId: emailLogs.participantId,
-        participantName: participants.name,
-        emailType: emailLogs.emailType,
-        toEmail: emailLogs.toEmail,
-        subject: emailLogs.subject,
-        paymentLink: emailLogs.paymentLink,
-        bodyHtml: emailLogs.bodyHtml,
-        bodyText: emailLogs.bodyText,
-        deliveryMode: emailLogs.deliveryMode,
-        status: emailLogs.status,
-        providerMessageId: emailLogs.providerMessageId,
-        errorMessage: emailLogs.errorMessage,
-        sentAt: emailLogs.sentAt,
-      })
-      .from(emailLogs)
-      .leftJoin(participants, eq(emailLogs.participantId, participants.id))
-      .where(
-        participantId ? eq(emailLogs.participantId, participantId) : undefined
-      )
-      .orderBy(desc(emailLogs.sentAt))
-      .limit(200);
+    const baseSelection = {
+      id: emailLogs.id,
+      participantId: emailLogs.participantId,
+      participantName: participants.name,
+      emailType: emailLogs.emailType,
+      toEmail: emailLogs.toEmail,
+      subject: emailLogs.subject,
+      paymentLink: emailLogs.paymentLink,
+      deliveryMode: emailLogs.deliveryMode,
+      status: emailLogs.status,
+      providerMessageId: emailLogs.providerMessageId,
+      errorMessage: emailLogs.errorMessage,
+      sentAt: emailLogs.sentAt,
+    };
+
+    const rows = participantId
+      ? await db
+          .select({
+            ...baseSelection,
+            bodyHtml: emailLogs.bodyHtml,
+            bodyText: emailLogs.bodyText,
+          })
+          .from(emailLogs)
+          .leftJoin(participants, eq(emailLogs.participantId, participants.id))
+          .where(eq(emailLogs.participantId, participantId))
+          .orderBy(desc(emailLogs.sentAt))
+          .limit(50)
+      : await db
+          .select(baseSelection)
+          .from(emailLogs)
+          .leftJoin(participants, eq(emailLogs.participantId, participants.id))
+          .orderBy(desc(emailLogs.sentAt))
+          .limit(200);
 
     return NextResponse.json({ logs: rows });
   } catch (err) {

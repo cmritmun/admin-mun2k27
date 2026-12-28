@@ -1,8 +1,5 @@
 import { NextResponse } from "next/server";
-import {
-  getDashboardStats,
-  sendPortfolioEmailForParticipant,
-} from "@/lib/data";
+import { sendPortfolioEmailForParticipant } from "@/lib/data";
 import { uuidSchema } from "@/lib/validation";
 
 export async function POST(
@@ -23,12 +20,10 @@ export async function POST(
       );
     }
 
-    const stats = await getDashboardStats();
     return NextResponse.json({
       participant: result.participant,
       log: result.log,
       delivery: result.delivery,
-      stats,
     });
   } catch (err) {
     console.error(

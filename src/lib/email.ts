@@ -1,6 +1,6 @@
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
-import nodemailer from "nodemailer";
+import nodemailer, { type Transporter } from "nodemailer";
 import type { EmailDeliveryMode, EmailLogStatus } from "@/db/schema";
 import {
   DEFAULT_BANK_DETAILS,
@@ -39,6 +39,15 @@ export interface InlineBannerAttachment {
   cid: string;
 }
 
+declare global {
+  var __munadminSmtpTransport:
+    | { key: string; transporter: Transporter }
+    | undefined;
+  var __munadminBannerCache:
+    | Map<string, { mtimeMs: number; value: InlineBannerAttachment }>
+    | undefined;
+}
+
 function getSmtpSettings() {
   const host = process.env.SMTP_HOST?.trim() || "smtp.gmail.com";
   const parsedPort = Number.parseInt(process.env.SMTP_PORT?.trim() || "465", 10);
@@ -65,6 +74,33 @@ function getSmtpSettings() {
       : "CMRIT MUN Secretariat <mun@cmritonline.ac.in>");
 
   return { host, port, secure, user, pass, fromAddress };
+}
+
+function getPooledTransporter(smtp: ReturnType<typeof getSmtpSettings>) {
+  const key = `${smtp.host}|${smtp.port}|${smtp.secure}|${smtp.user}|${smtp.pass}`;
+  if (globalThis.__munadminSmtpTransport?.key === key) {
+    return globalThis.__munadminSmtpTransport.transporter;
+  }
+
+  if (globalThis.__munadminSmtpTransport) {
+    globalThis.__munadminSmtpTransport.transporter.close();
+  }
+
+  const transporter = nodemailer.createTransport({
+    pool: true,
+    maxConnections: 3,
+    maxMessages: 100,
+    host: smtp.host,
+    port: smtp.port,
+    secure: smtp.secure,
+    auth: {
+      user: smtp.user,
+      pass: smtp.pass,
+    },
+  });
+
+  globalThis.__munadminSmtpTransport = { key, transporter };
+  return transporter;
 }
 
 export function getEmailConfigStatus(): {
@@ -108,21 +144,32 @@ export async function loadInlineBannerAttachment(bannerUrl: string): Promise<{
     return null;
   }
 
+  if (!globalThis.__munadminBannerCache) {
+    globalThis.__munadminBannerCache = new Map();
+  }
+
   try {
+    const fileStat = await stat(candidatePath);
+    const cached = globalThis.__munadminBannerCache.get(candidatePath);
+    if (cached && cached.mtimeMs === fileStat.mtimeMs) {
+      return { contentId: cached.value.cid, attachment: cached.value };
+    }
+
     const content = await readFile(candidatePath);
     const ext = path.extname(candidatePath).toLowerCase();
-    const contentType = MIME_BY_EXT[ext] ?? "image/png";
-    const filename = path.basename(candidatePath);
-    const cid = "cmrit-mun-banner";
-    return {
-      contentId: cid,
-      attachment: {
-        filename,
-        content,
-        contentType,
-        cid,
-      },
+    const attachment: InlineBannerAttachment = {
+      filename: path.basename(candidatePath),
+      content,
+      contentType: MIME_BY_EXT[ext] ?? "image/png",
+      cid: "cmrit-mun-banner",
     };
+
+    globalThis.__munadminBannerCache.set(candidatePath, {
+      mtimeMs: fileStat.mtimeMs,
+      value: attachment,
+    });
+
+    return { contentId: attachment.cid, attachment };
   } catch {
     return null;
   }
@@ -147,16 +194,7 @@ export async function dispatchPaymentEmail(payload: {
   }
 
   try {
-    const transporter = nodemailer.createTransport({
-      host: smtp.host,
-      port: smtp.port,
-      secure: smtp.secure,
-      auth: {
-        user: smtp.user,
-        pass: smtp.pass,
-      },
-    });
-
+    const transporter = getPooledTransporter(smtp);
     const info = await transporter.sendMail({
       from: smtp.fromAddress,
       replyTo: smtp.user,

@@ -1,11 +1,8 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { getDb } from "@/db";
 import { participants } from "@/db/schema";
-import {
-  getDashboardStats,
-  sendPortfolioEmailForParticipant,
-} from "@/lib/data";
+import { sendPortfolioEmailForParticipant } from "@/lib/data";
 import {
   assignPortfolioSchema,
   formatZodError,
@@ -32,29 +29,6 @@ export async function POST(
     }
 
     const db = getDb();
-    const [existing] = await db
-      .select()
-      .from(participants)
-      .where(eq(participants.id, id))
-      .limit(1);
-
-    if (!existing) {
-      return NextResponse.json(
-        { error: "Participant not found" },
-        { status: 404 }
-      );
-    }
-
-    if (existing.paymentStatus !== "paid") {
-      return NextResponse.json(
-        {
-          error:
-            "Mark payment as done before assigning a committee and portfolio.",
-        },
-        { status: 409 }
-      );
-    }
-
     const now = new Date();
     const [updated] = await db
       .update(participants)
@@ -65,8 +39,31 @@ export async function POST(
         portfolioAssignedAt: now,
         updatedAt: now,
       })
-      .where(eq(participants.id, id))
+      .where(and(eq(participants.id, id), eq(participants.paymentStatus, "paid")))
       .returning();
+
+    if (!updated) {
+      const [exists] = await db
+        .select({ paymentStatus: participants.paymentStatus })
+        .from(participants)
+        .where(eq(participants.id, id))
+        .limit(1);
+
+      if (!exists) {
+        return NextResponse.json(
+          { error: "Participant not found" },
+          { status: 404 }
+        );
+      }
+
+      return NextResponse.json(
+        {
+          error:
+            "Mark payment as done before assigning a committee and portfolio.",
+        },
+        { status: 409 }
+      );
+    }
 
     let emailResult: {
       ok: boolean;
@@ -77,7 +74,9 @@ export async function POST(
     let finalParticipant = updated;
 
     if (parsed.data.sendEmail) {
-      const sent = await sendPortfolioEmailForParticipant(id);
+      const sent = await sendPortfolioEmailForParticipant(id, {
+        participant: updated,
+      });
       if (sent.ok) {
         finalParticipant = sent.participant;
         emailResult = {
@@ -93,11 +92,9 @@ export async function POST(
       }
     }
 
-    const stats = await getDashboardStats();
     return NextResponse.json({
       participant: finalParticipant,
       emailResult,
-      stats,
     });
   } catch (err) {
     console.error("POST /api/participants/[id]/assign-portfolio failed:", err);

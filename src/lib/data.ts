@@ -5,6 +5,7 @@ import {
   participants,
   settings,
   type AppSettings,
+  type Participant,
   type PaymentStatus,
   type PortfolioStatus,
 } from "@/db/schema";
@@ -34,7 +35,57 @@ export interface DashboardStats {
   portfolioAssigned: number;
 }
 
+const SETTINGS_TTL_MS = 60_000;
+
+declare global {
+  var __munadminSettingsCache:
+    | { value: AppSettings; expiresAt: number }
+    | undefined;
+}
+
+export function setSettingsCache(value: AppSettings) {
+  globalThis.__munadminSettingsCache = {
+    value,
+    expiresAt: Date.now() + SETTINGS_TTL_MS,
+  };
+}
+
+export function invalidateSettingsCache() {
+  globalThis.__munadminSettingsCache = undefined;
+}
+
+export function computeStatsFromRows(rows: Participant[]): DashboardStats {
+  let draft = 0;
+  let mailSent = 0;
+  let paid = 0;
+  let portfolioPending = 0;
+  let portfolioAssigned = 0;
+
+  for (const row of rows) {
+    if (row.paymentStatus === "draft") draft += 1;
+    else if (row.paymentStatus === "mail_sent") mailSent += 1;
+    else if (row.paymentStatus === "paid") paid += 1;
+
+    if (row.portfolioStatus === "pending") portfolioPending += 1;
+    else if (row.portfolioStatus === "assigned") portfolioAssigned += 1;
+  }
+
+  return {
+    total: rows.length,
+    draft,
+    mailSent,
+    paid,
+    portfolioPending,
+    portfolioAssigned,
+  };
+}
+
 export async function ensureSettings(): Promise<AppSettings> {
+  const cached = globalThis.__munadminSettingsCache;
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.value;
+  }
+
   const db = getDb();
   const existing = await db
     .select()
@@ -43,6 +94,7 @@ export async function ensureSettings(): Promise<AppSettings> {
     .limit(1);
 
   if (existing[0]) {
+    setSettingsCache(existing[0]);
     return existing[0];
   }
 
@@ -66,6 +118,7 @@ export async function ensureSettings(): Promise<AppSettings> {
     .returning();
 
   if (inserted) {
+    setSettingsCache(inserted);
     return inserted;
   }
 
@@ -75,6 +128,7 @@ export async function ensureSettings(): Promise<AppSettings> {
     .where(eq(settings.id, 1))
     .limit(1);
 
+  setSettingsCache(retry!);
   return retry!;
 }
 
@@ -149,23 +203,30 @@ export async function listParticipants(filters?: {
 export async function sendEmailForParticipant(
   participantId: string,
   options?: {
+    participant?: Participant;
     paymentLinkOverride?: string;
     committeeOverride?: string;
     subjectOverride?: string;
   }
 ) {
   const db = getDb();
-  const [participant] = await db
-    .select()
-    .from(participants)
-    .where(eq(participants.id, participantId))
-    .limit(1);
+
+  const [participant, appSettings] = await Promise.all([
+    options?.participant
+      ? Promise.resolve(options.participant)
+      : db
+          .select()
+          .from(participants)
+          .where(eq(participants.id, participantId))
+          .limit(1)
+          .then((rows) => rows[0] ?? null),
+    ensureSettings(),
+  ]);
 
   if (!participant) {
     return { ok: false as const, status: 404, error: "Participant not found" };
   }
 
-  const appSettings = await ensureSettings();
   const effectivePaymentLink =
     options?.paymentLinkOverride?.trim() || participant.paymentLink;
   const effectiveCommittee =
@@ -187,7 +248,6 @@ export async function sendEmailForParticipant(
   const subjectTemplate =
     options?.subjectOverride?.trim() || appSettings.emailSubjectTemplate;
 
-  // Browser preview / stored log uses app-hosted banner path so iframes render it cleanly.
   const storedRendered = renderFormalPaymentEmail(
     subjectTemplate,
     appSettings.emailBodyTemplate,
@@ -228,8 +288,12 @@ export async function sendEmailForParticipant(
   });
 
   const now = new Date();
+  const overridePatch = {
+    paymentLink: effectivePaymentLink,
+    committee: effectiveCommittee || participant.committee,
+  };
 
-  const [logEntry] = await db
+  const logInsertPromise = db
     .insert(emailLogs)
     .values({
       participantId: participant.id,
@@ -247,21 +311,21 @@ export async function sendEmailForParticipant(
     })
     .returning();
 
-  const overridePatch = {
-    paymentLink: effectivePaymentLink,
-    committee: effectiveCommittee || participant.committee,
-  };
-
   if (delivery.status === "failed") {
-    if (
+    const shouldPatchOverride =
       overridePatch.paymentLink !== participant.paymentLink ||
-      overridePatch.committee !== participant.committee
-    ) {
-      await db
-        .update(participants)
-        .set({ ...overridePatch, updatedAt: now })
-        .where(eq(participants.id, participant.id));
-    }
+      overridePatch.committee !== participant.committee;
+
+    const [[logEntry]] = await Promise.all([
+      logInsertPromise,
+      shouldPatchOverride
+        ? db
+            .update(participants)
+            .set({ ...overridePatch, updatedAt: now })
+            .where(eq(participants.id, participant.id))
+        : Promise.resolve(null),
+    ]);
+
     return {
       ok: false as const,
       status: 502,
@@ -273,17 +337,20 @@ export async function sendEmailForParticipant(
   const nextPaymentStatus: PaymentStatus =
     participant.paymentStatus === "paid" ? "paid" : "mail_sent";
 
-  const [updatedParticipant] = await db
-    .update(participants)
-    .set({
-      ...overridePatch,
-      paymentStatus: nextPaymentStatus,
-      emailSentCount: sql`${participants.emailSentCount} + 1`,
-      lastEmailSentAt: now,
-      updatedAt: now,
-    })
-    .where(eq(participants.id, participant.id))
-    .returning();
+  const [[logEntry], [updatedParticipant]] = await Promise.all([
+    logInsertPromise,
+    db
+      .update(participants)
+      .set({
+        ...overridePatch,
+        paymentStatus: nextPaymentStatus,
+        emailSentCount: sql`${participants.emailSentCount} + 1`,
+        lastEmailSentAt: now,
+        updatedAt: now,
+      })
+      .where(eq(participants.id, participant.id))
+      .returning(),
+  ]);
 
   return {
     ok: true as const,
@@ -293,13 +360,23 @@ export async function sendEmailForParticipant(
   };
 }
 
-export async function sendPortfolioEmailForParticipant(participantId: string) {
+export async function sendPortfolioEmailForParticipant(
+  participantId: string,
+  options?: { participant?: Participant }
+) {
   const db = getDb();
-  const [participant] = await db
-    .select()
-    .from(participants)
-    .where(eq(participants.id, participantId))
-    .limit(1);
+
+  const [participant, appSettings] = await Promise.all([
+    options?.participant
+      ? Promise.resolve(options.participant)
+      : db
+          .select()
+          .from(participants)
+          .where(eq(participants.id, participantId))
+          .limit(1)
+          .then((rows) => rows[0] ?? null),
+    ensureSettings(),
+  ]);
 
   if (!participant) {
     return { ok: false as const, status: 404, error: "Participant not found" };
@@ -322,7 +399,6 @@ export async function sendPortfolioEmailForParticipant(participantId: string) {
     };
   }
 
-  const appSettings = await ensureSettings();
   const vars = {
     name: participant.name,
     email: participant.email,
@@ -366,8 +442,7 @@ export async function sendPortfolioEmailForParticipant(participantId: string) {
   });
 
   const now = new Date();
-
-  const [logEntry] = await db
+  const logInsertPromise = db
     .insert(emailLogs)
     .values({
       participantId: participant.id,
@@ -386,6 +461,7 @@ export async function sendPortfolioEmailForParticipant(participantId: string) {
     .returning();
 
   if (delivery.status === "failed") {
+    const [logEntry] = await logInsertPromise;
     return {
       ok: false as const,
       status: 502,
@@ -394,15 +470,18 @@ export async function sendPortfolioEmailForParticipant(participantId: string) {
     };
   }
 
-  const [updatedParticipant] = await db
-    .update(participants)
-    .set({
-      portfolioEmailSentCount: sql`${participants.portfolioEmailSentCount} + 1`,
-      lastPortfolioEmailSentAt: now,
-      updatedAt: now,
-    })
-    .where(eq(participants.id, participant.id))
-    .returning();
+  const [[logEntry], [updatedParticipant]] = await Promise.all([
+    logInsertPromise,
+    db
+      .update(participants)
+      .set({
+        portfolioEmailSentCount: sql`${participants.portfolioEmailSentCount} + 1`,
+        lastPortfolioEmailSentAt: now,
+        updatedAt: now,
+      })
+      .where(eq(participants.id, participant.id))
+      .returning(),
+  ]);
 
   return {
     ok: true as const,

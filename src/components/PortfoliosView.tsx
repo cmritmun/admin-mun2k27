@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import { CheckCircle2, Mail, Pencil, RotateCcw, Search } from "lucide-react";
 import { COMMITTEES, COMMITTEE_FULL_NAMES } from "@/lib/committees";
 import { formatDateTime } from "@/lib/format";
-import type { ParticipantDTO, PortfolioStatus, SettingsDTO } from "@/lib/types";
+import type { ParticipantDTO, PortfolioStatus } from "@/lib/types";
 import { useAppContext } from "./AppProvider";
 import { SendPortfolioEmailModal } from "./SendPortfolioEmailModal";
 
@@ -15,15 +15,21 @@ export function PortfoliosView() {
   const initialTab =
     searchParams.get("tab") === "assigned" ? "assigned" : "pending";
 
-  const { stats, emailConfig, setStats, setEmailConfig, showToast } =
-    useAppContext();
+  const {
+    participants,
+    participantsLoaded,
+    settings,
+    stats,
+    emailConfig,
+    upsertParticipant,
+    replaceParticipants,
+    markEmailLogsStale,
+    showToast,
+  } = useAppContext();
 
   const [tab, setTab] = useState<PortfolioStatus>(initialTab);
-  const [rows, setRows] = useState<ParticipantDTO[]>([]);
-  const [settings, setSettings] = useState<SettingsDTO | null>(null);
-  const [loading, setLoading] = useState(true);
   const [searchInput, setSearchInput] = useState("");
-  const [query, setQuery] = useState("");
+  const deferredSearch = useDeferredValue(searchInput);
   const [drafts, setDrafts] = useState<
     Record<string, { committee: string; portfolio: string }>
   >({});
@@ -35,123 +41,21 @@ export function PortfoliosView() {
   const [mailModalParticipant, setMailModalParticipant] =
     useState<ParticipantDTO | null>(null);
 
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setQuery(searchInput.trim());
-    }, 200);
-    return () => clearTimeout(timer);
-  }, [searchInput]);
+  const query = deferredSearch.trim().toLowerCase();
 
-  useEffect(() => {
-    let active = true;
-    fetch("/api/settings", { cache: "no-store" })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (!active || !data) return;
-        if (data.settings) setSettings(data.settings);
-        if (data.emailConfig) setEmailConfig(data.emailConfig);
-      })
-      .catch(() => {
-        // Ignore silent settings fetch failure
-      });
-    return () => {
-      active = false;
-    };
-  }, [setEmailConfig]);
-
-  const loadRows = useCallback(async () => {
-    try {
-      const params = new URLSearchParams({ portfolioStatus: tab });
-      if (query) params.set("q", query);
-      const res = await fetch(`/api/participants?${params.toString()}`, {
-        cache: "no-store",
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        showToast({
-          tone: "error",
-          message: data.error || "Failed to load portfolio queue",
-        });
-        return;
-      }
-      const list: ParticipantDTO[] = data.participants ?? [];
-      setRows(list);
-      if (data.stats) setStats(data.stats);
-      if (data.emailConfig) setEmailConfig(data.emailConfig);
-      setDrafts((prev) => {
-        const next = { ...prev };
-        for (const item of list) {
-          if (!next[item.id]) {
-            next[item.id] = {
-              committee: item.committee ?? "",
-              portfolio: item.portfolio ?? "",
-            };
-          }
-        }
-        return next;
-      });
-    } catch {
-      showToast({
-        tone: "error",
-        message: "Unable to load portfolio queue.",
-      });
-    } finally {
-      setLoading(false);
-    }
-  }, [tab, query, setEmailConfig, setStats, showToast]);
-
-  useEffect(() => {
-    let active = true;
-    const params = new URLSearchParams({ portfolioStatus: tab });
-    if (query) params.set("q", query);
-
-    fetch(`/api/participants?${params.toString()}`, { cache: "no-store" })
-      .then(async (res) => {
-        const data = await res.json();
-        return { ok: res.ok, data };
-      })
-      .then(({ ok, data }) => {
-        if (!active) return;
-        if (!ok) {
-          showToast({
-            tone: "error",
-            message: data.error || "Failed to load portfolio queue",
-          });
-          return;
-        }
-        const list: ParticipantDTO[] = data.participants ?? [];
-        setRows(list);
-        if (data.stats) setStats(data.stats);
-        if (data.emailConfig) setEmailConfig(data.emailConfig);
-        setDrafts((prev) => {
-          const next = { ...prev };
-          for (const item of list) {
-            if (!next[item.id]) {
-              next[item.id] = {
-                committee: item.committee ?? "",
-                portfolio: item.portfolio ?? "",
-              };
-            }
-          }
-          return next;
-        });
-      })
-      .catch(() => {
-        if (active) {
-          showToast({
-            tone: "error",
-            message: "Unable to load portfolio queue.",
-          });
-        }
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [tab, query, setEmailConfig, setStats, showToast]);
+  const rows = useMemo(() => {
+    return participants.filter((p) => {
+      if (p.portfolioStatus !== tab) return false;
+      if (!query) return true;
+      return (
+        p.name.toLowerCase().includes(query) ||
+        p.email.toLowerCase().includes(query) ||
+        p.phone.toLowerCase().includes(query) ||
+        (p.committee?.toLowerCase().includes(query) ?? false) ||
+        (p.portfolio?.toLowerCase().includes(query) ?? false)
+      );
+    });
+  }, [participants, tab, query]);
 
   function shouldSendEmail(participantId: string): boolean {
     if (participantId in sendEmailFlags) {
@@ -161,7 +65,10 @@ export function PortfoliosView() {
   }
 
   async function handleAssign(participant: ParticipantDTO) {
-    const current = drafts[participant.id] ?? { committee: "", portfolio: "" };
+    const current = drafts[participant.id] ?? {
+      committee: participant.committee ?? "",
+      portfolio: participant.portfolio ?? "",
+    };
     const committee = current.committee.trim();
     const portfolio = current.portfolio.trim();
     const sendEmail = shouldSendEmail(participant.id);
@@ -174,7 +81,31 @@ export function PortfoliosView() {
       return;
     }
 
-    setBusyId(participant.id);
+    const snapshot = participants;
+
+    if (!sendEmail) {
+      const optimisticNow = new Date().toISOString();
+      upsertParticipant({
+        ...participant,
+        committee,
+        portfolio,
+        portfolioStatus: "assigned",
+        portfolioAssignedAt: optimisticNow,
+        updatedAt: optimisticNow,
+      });
+      setDrafts((prev) => ({
+        ...prev,
+        [participant.id]: { committee: "", portfolio: "" },
+      }));
+      setEditingId(null);
+      showToast({
+        tone: "success",
+        message: `Assigned ${committee} · ${portfolio} to ${participant.name}.`,
+      });
+    } else {
+      setBusyId(participant.id);
+    }
+
     try {
       const res = await fetch(
         `/api/participants/${participant.id}/assign-portfolio`,
@@ -186,48 +117,70 @@ export function PortfoliosView() {
       );
       const data = await res.json();
       if (!res.ok) {
+        if (!sendEmail) replaceParticipants(snapshot);
         showToast({
           tone: "error",
           message: data.error || "Failed to assign portfolio",
         });
         return;
       }
-      if (data.stats) setStats(data.stats);
-      setDrafts((prev) => ({
-        ...prev,
-        [participant.id]: { committee: "", portfolio: "" },
-      }));
-      setEditingId(null);
 
-      if (sendEmail && data.emailResult && !data.emailResult.ok) {
-        showToast({
-          tone: "error",
-          message: `Assigned ${committee} · ${portfolio}, but allocation email failed: ${data.emailResult.error}`,
-        });
-      } else if (sendEmail && data.emailResult?.ok) {
-        showToast({
-          tone: "success",
-          message:
-            data.emailResult.deliveryMode === "preview"
-              ? `Assigned ${committee} · ${portfolio} to ${participant.name} and logged allocation email preview.`
-              : `Assigned ${committee} · ${portfolio} and emailed ${participant.email}.`,
-        });
-      } else {
-        showToast({
-          tone: "success",
-          message: `Assigned ${committee} · ${portfolio} to ${participant.name}.`,
-        });
+      if (data.participant) upsertParticipant(data.participant);
+      if (sendEmail) {
+        markEmailLogsStale();
+        setDrafts((prev) => ({
+          ...prev,
+          [participant.id]: { committee: "", portfolio: "" },
+        }));
+        setEditingId(null);
+
+        if (data.emailResult && !data.emailResult.ok) {
+          showToast({
+            tone: "error",
+            message: `Assigned ${committee} · ${portfolio}, but allocation email failed: ${data.emailResult.error}`,
+          });
+        } else if (data.emailResult?.ok) {
+          showToast({
+            tone: "success",
+            message:
+              data.emailResult.deliveryMode === "preview"
+                ? `Assigned ${committee} · ${portfolio} to ${participant.name} and logged allocation email preview.`
+                : `Assigned ${committee} · ${portfolio} and emailed ${participant.email}.`,
+          });
+        }
       }
-      await loadRows();
     } catch {
+      if (!sendEmail) replaceParticipants(snapshot);
       showToast({ tone: "error", message: "Network error. Please try again." });
     } finally {
-      setBusyId(null);
+      if (sendEmail) setBusyId(null);
     }
   }
 
   async function handleMoveToPending(participant: ParticipantDTO) {
-    setBusyId(participant.id);
+    const snapshot = participants;
+    const optimisticNow = new Date().toISOString();
+
+    upsertParticipant({
+      ...participant,
+      portfolio: null,
+      portfolioAssignedAt: null,
+      portfolioStatus: participant.paymentStatus === "paid" ? "pending" : "none",
+      updatedAt: optimisticNow,
+    });
+    setDrafts((prev) => ({
+      ...prev,
+      [participant.id]: {
+        committee: participant.committee ?? "",
+        portfolio: "",
+      },
+    }));
+    setEditingId(null);
+    showToast({
+      tone: "info",
+      message: `${participant.name} moved back to Pending.`,
+    });
+
     try {
       const res = await fetch(
         `/api/participants/${participant.id}/unassign-portfolio`,
@@ -235,30 +188,17 @@ export function PortfoliosView() {
       );
       const data = await res.json();
       if (!res.ok) {
+        replaceParticipants(snapshot);
         showToast({
           tone: "error",
           message: data.error || "Failed to move back to pending",
         });
         return;
       }
-      if (data.stats) setStats(data.stats);
-      setDrafts((prev) => ({
-        ...prev,
-        [participant.id]: {
-          committee: participant.committee ?? "",
-          portfolio: "",
-        },
-      }));
-      setEditingId(null);
-      showToast({
-        tone: "info",
-        message: `${participant.name} moved back to Pending.`,
-      });
-      await loadRows();
+      if (data.participant) upsertParticipant(data.participant);
     } catch {
+      replaceParticipants(snapshot);
       showToast({ tone: "error", message: "Network error. Please try again." });
-    } finally {
-      setBusyId(null);
     }
   }
 
@@ -349,7 +289,7 @@ export function PortfoliosView() {
         </div>
 
         <div className="divide-y divide-slate-100">
-          {loading ? (
+          {!participantsLoaded ? (
             <div className="space-y-3 p-6">
               {[0, 1].map((i) => (
                 <div
@@ -547,9 +487,8 @@ export function PortfoliosView() {
                         </button>
                         <button
                           type="button"
-                          disabled={isBusy}
                           onClick={() => void handleMoveToPending(p)}
-                          className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+                          className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
                         >
                           <RotateCcw className="h-3.5 w-3.5" />
                           Move to Pending
@@ -570,8 +509,9 @@ export function PortfoliosView() {
         settings={settings}
         emailConfig={emailConfig}
         onClose={() => setMailModalParticipant(null)}
-        onSent={({ participant, stats: nextStats, deliveryMode }) => {
-          if (nextStats) setStats(nextStats);
+        onSent={({ participant, deliveryMode }) => {
+          upsertParticipant(participant);
+          markEmailLogsStale();
           showToast({
             tone: "success",
             message:
@@ -579,7 +519,6 @@ export function PortfoliosView() {
                 ? `Portfolio allocation email preview logged for ${participant.name}.`
                 : `Portfolio allocation email sent to ${participant.email}.`,
           });
-          void loadRows();
         }}
       />
     </div>

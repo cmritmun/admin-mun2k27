@@ -54,6 +54,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <Link
                 key={href}
                 href={href}
+                prefetch={true}
                 className={`group flex items-center justify-between rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
                   active
                     ? "bg-[#0d4038] text-white shadow-sm ring-1 ring-[#c59b3b]/40"

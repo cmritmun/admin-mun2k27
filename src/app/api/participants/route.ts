@@ -7,6 +7,7 @@ import {
 } from "@/db/schema";
 import { isCommitteeCode } from "@/lib/committees";
 import {
+  computeStatsFromRows,
   getDashboardStats,
   listParticipants,
   sendEmailForParticipant,
@@ -47,6 +48,16 @@ export async function GET(request: NextRequest) {
       : undefined;
 
   try {
+    const isUnfiltered = !status && !portfolioStatus && !committee && !q?.trim();
+    if (isUnfiltered) {
+      const rows = await listParticipants();
+      return NextResponse.json({
+        participants: rows,
+        stats: computeStatsFromRows(rows),
+        emailConfig: getEmailConfigStatus(),
+      });
+    }
+
     const [rows, stats] = await Promise.all([
       listParticipants({ status, portfolioStatus, committee, q }),
       getDashboardStats(),
@@ -112,7 +123,9 @@ export async function POST(request: Request) {
     let finalParticipant = created;
 
     if (sendImmediately) {
-      const sent = await sendEmailForParticipant(created.id);
+      const sent = await sendEmailForParticipant(created.id, {
+        participant: created,
+      });
       if (sent.ok) {
         finalParticipant = sent.participant;
         emailResult = {
@@ -128,13 +141,10 @@ export async function POST(request: Request) {
       }
     }
 
-    const stats = await getDashboardStats();
-
     return NextResponse.json(
       {
         participant: finalParticipant,
         emailResult,
-        stats,
       },
       { status: 201 }
     );

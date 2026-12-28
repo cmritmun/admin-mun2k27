@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import {
   AlertTriangle,
   ArrowRight,
@@ -18,11 +18,7 @@ import {
 } from "lucide-react";
 import { COMMITTEES } from "@/lib/committees";
 import { formatShortDate, truncateUrl } from "@/lib/format";
-import type {
-  ParticipantDTO,
-  PaymentStatus,
-  SettingsDTO,
-} from "@/lib/types";
+import type { ParticipantDTO, PaymentStatus } from "@/lib/types";
 import { useAppContext } from "./AppProvider";
 import { EmailHistoryModal } from "./EmailHistoryModal";
 import { ParticipantFormModal } from "./ParticipantFormModal";
@@ -39,17 +35,23 @@ const FILTER_TABS: { value: FilterTab; label: string }[] = [
 ];
 
 export function ParticipantsView() {
-  const { stats, emailConfig, setStats, setEmailConfig, showToast } =
-    useAppContext();
+  const {
+    participants,
+    participantsLoaded,
+    settings,
+    stats,
+    emailConfig,
+    upsertParticipant,
+    removeParticipant,
+    replaceParticipants,
+    markEmailLogsStale,
+    showToast,
+  } = useAppContext();
 
-  const [participants, setParticipants] = useState<ParticipantDTO[]>([]);
-  const [settings, setSettings] = useState<SettingsDTO | null>(null);
-  const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<FilterTab>("all");
   const [committeeFilter, setCommitteeFilter] = useState<string>("all");
   const [searchInput, setSearchInput] = useState("");
-  const [query, setQuery] = useState("");
-  const [busyId, setBusyId] = useState<string | null>(null);
+  const deferredSearch = useDeferredValue(searchInput);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
@@ -64,133 +66,79 @@ export function ParticipantsView() {
   const [historyParticipant, setHistoryParticipant] =
     useState<ParticipantDTO | null>(null);
 
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setQuery(searchInput.trim());
-    }, 200);
-    return () => clearTimeout(timer);
-  }, [searchInput]);
+  const query = deferredSearch.trim().toLowerCase();
 
-  const loadParticipants = useCallback(async () => {
-    try {
-      const params = new URLSearchParams();
-      if (filter !== "all") params.set("status", filter);
-      if (committeeFilter !== "all") params.set("committee", committeeFilter);
-      if (query) params.set("q", query);
-      const res = await fetch(`/api/participants?${params.toString()}`, {
-        cache: "no-store",
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        showToast({
-          tone: "error",
-          message: data.error || "Failed to load participants",
-        });
-        return;
+  const filteredParticipants = useMemo(() => {
+    return participants.filter((p) => {
+      if (filter !== "all" && p.paymentStatus !== filter) return false;
+      if (committeeFilter !== "all" && p.committee !== committeeFilter) {
+        return false;
       }
-      setParticipants(data.participants ?? []);
-      if (data.stats) setStats(data.stats);
-      if (data.emailConfig) setEmailConfig(data.emailConfig);
-    } catch {
-      showToast({
-        tone: "error",
-        message: "Unable to load participants right now.",
-      });
-    } finally {
-      setLoading(false);
-    }
-  }, [filter, committeeFilter, query, setEmailConfig, setStats, showToast]);
-
-  useEffect(() => {
-    let active = true;
-    fetch("/api/settings", { cache: "no-store" })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (!active || !data) return;
-        if (data.settings) setSettings(data.settings);
-        if (data.emailConfig) setEmailConfig(data.emailConfig);
-      })
-      .catch(() => {
-        // Ignore silent settings failure
-      });
-    return () => {
-      active = false;
-    };
-  }, [setEmailConfig]);
-
-  useEffect(() => {
-    let active = true;
-    const params = new URLSearchParams();
-    if (filter !== "all") params.set("status", filter);
-    if (committeeFilter !== "all") params.set("committee", committeeFilter);
-    if (query) params.set("q", query);
-
-    fetch(`/api/participants?${params.toString()}`, { cache: "no-store" })
-      .then(async (res) => {
-        const data = await res.json();
-        return { ok: res.ok, data };
-      })
-      .then(({ ok, data }) => {
-        if (!active) return;
-        if (!ok) {
-          showToast({
-            tone: "error",
-            message: data.error || "Failed to load participants",
-          });
-          return;
-        }
-        setParticipants(data.participants ?? []);
-        if (data.stats) setStats(data.stats);
-        if (data.emailConfig) setEmailConfig(data.emailConfig);
-      })
-      .catch(() => {
-        if (active) {
-          showToast({
-            tone: "error",
-            message: "Unable to load participants right now.",
-          });
-        }
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [filter, committeeFilter, query, setEmailConfig, setStats, showToast]);
+      if (!query) return true;
+      return (
+        p.name.toLowerCase().includes(query) ||
+        p.email.toLowerCase().includes(query) ||
+        p.phone.toLowerCase().includes(query) ||
+        (p.committee?.toLowerCase().includes(query) ?? false) ||
+        (p.portfolio?.toLowerCase().includes(query) ?? false)
+      );
+    });
+  }, [participants, filter, committeeFilter, query]);
 
   async function handleMarkPaid(participant: ParticipantDTO) {
-    setBusyId(participant.id);
+    const snapshot = participants;
+    const optimisticNow = new Date().toISOString();
+
+    upsertParticipant({
+      ...participant,
+      paymentStatus: "paid",
+      paidAt: participant.paidAt ?? optimisticNow,
+      portfolioStatus:
+        participant.portfolioStatus === "none"
+          ? "pending"
+          : participant.portfolioStatus,
+      updatedAt: optimisticNow,
+    });
+
+    showToast({
+      tone: "success",
+      message: `${participant.name} marked paid and added to Pending Portfolio Assignment.`,
+      actionLabel: "Open Portfolio Assignment →",
+      actionHref: "/portfolios",
+    });
+
     try {
       const res = await fetch(`/api/participants/${participant.id}/mark-paid`, {
         method: "POST",
       });
       const data = await res.json();
       if (!res.ok) {
+        replaceParticipants(snapshot);
         showToast({
           tone: "error",
           message: data.error || "Failed to mark payment as done",
         });
         return;
       }
-      if (data.stats) setStats(data.stats);
-      showToast({
-        tone: "success",
-        message: `${participant.name} marked paid and added to Pending Portfolio Assignment.`,
-        actionLabel: "Open Portfolio Assignment →",
-        actionHref: "/portfolios",
-      });
-      await loadParticipants();
+      if (data.participant) upsertParticipant(data.participant);
     } catch {
+      replaceParticipants(snapshot);
       showToast({ tone: "error", message: "Network error. Please try again." });
-    } finally {
-      setBusyId(null);
     }
   }
 
   async function handleUnmarkPaid(participant: ParticipantDTO) {
-    setBusyId(participant.id);
+    const snapshot = participants;
+    const optimisticNow = new Date().toISOString();
+
+    upsertParticipant({
+      ...participant,
+      paymentStatus: participant.lastEmailSentAt ? "mail_sent" : "draft",
+      paidAt: null,
+      portfolioStatus: "none",
+      updatedAt: optimisticNow,
+    });
+
     try {
       const res = await fetch(
         `/api/participants/${participant.id}/unmark-paid`,
@@ -202,50 +150,49 @@ export function ParticipantsView() {
       );
       const data = await res.json();
       if (!res.ok) {
+        replaceParticipants(snapshot);
         showToast({
           tone: "error",
           message: data.error || "Could not revert payment status",
         });
         return;
       }
-      if (data.stats) setStats(data.stats);
+      if (data.participant) upsertParticipant(data.participant);
       showToast({
         tone: "info",
         message: `Reverted payment status for ${participant.name}.`,
       });
-      await loadParticipants();
     } catch {
+      replaceParticipants(snapshot);
       showToast({ tone: "error", message: "Network error. Please try again." });
-    } finally {
-      setBusyId(null);
     }
   }
 
   async function handleDelete(participant: ParticipantDTO) {
-    setBusyId(participant.id);
+    const snapshot = participants;
+    setConfirmDeleteId(null);
+    removeParticipant(participant.id);
+
     try {
       const res = await fetch(`/api/participants/${participant.id}`, {
         method: "DELETE",
       });
       const data = await res.json();
       if (!res.ok) {
+        replaceParticipants(snapshot);
         showToast({
           tone: "error",
           message: data.error || "Failed to delete participant",
         });
         return;
       }
-      if (data.stats) setStats(data.stats);
-      setConfirmDeleteId(null);
       showToast({
         tone: "info",
         message: `Removed ${participant.name}.`,
       });
-      await loadParticipants();
     } catch {
+      replaceParticipants(snapshot);
       showToast({ tone: "error", message: "Network error. Please try again." });
-    } finally {
-      setBusyId(null);
     }
   }
 
@@ -253,9 +200,12 @@ export function ParticipantsView() {
     try {
       await navigator.clipboard.writeText(participant.paymentLink);
       setCopiedId(participant.id);
-      setTimeout(() => setCopiedId((prev) => (prev === participant.id ? null : prev)), 1600);
+      setTimeout(
+        () => setCopiedId((prev) => (prev === participant.id ? null : prev)),
+        1600
+      );
     } catch {
-      showToast({ tone: "error", message: "Could not copy payment link." });
+      showToast({ tone: "error", message: "Could not copy confirmation link." });
     }
   }
 
@@ -444,7 +394,7 @@ export function ParticipantsView() {
 
         {/* Table */}
         <div className="overflow-x-auto">
-          {loading ? (
+          {!participantsLoaded ? (
             <div className="space-y-3 p-6">
               {[0, 1, 2].map((i) => (
                 <div
@@ -453,19 +403,19 @@ export function ParticipantsView() {
                 />
               ))}
             </div>
-          ) : participants.length === 0 ? (
+          ) : filteredParticipants.length === 0 ? (
             <div className="px-6 py-16 text-center">
               <p className="text-sm font-medium text-slate-900">
-                {query || filter !== "all"
+                {query || filter !== "all" || committeeFilter !== "all"
                   ? "No participants match your filter."
                   : "No participants added yet."}
               </p>
               <p className="mt-1 text-sm text-slate-500">
-                {query || filter !== "all"
+                {query || filter !== "all" || committeeFilter !== "all"
                   ? "Try clearing the search or switching tabs."
-                  : "Add your first participant to send them a payment link."}
+                  : "Add your first participant to send them bank details and the confirmation form link."}
               </p>
-              {!query && filter === "all" && (
+              {!query && filter === "all" && committeeFilter === "all" && (
                 <button
                   type="button"
                   onClick={() =>
@@ -496,8 +446,7 @@ export function ParticipantsView() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {participants.map((p) => {
-                  const isBusy = busyId === p.id;
+                {filteredParticipants.map((p) => {
                   const confirmingDelete = confirmDeleteId === p.id;
                   return (
                     <tr
@@ -584,15 +533,13 @@ export function ParticipantsView() {
                             <>
                               <button
                                 type="button"
-                                disabled={isBusy}
                                 onClick={() => void handleDelete(p)}
-                                className="rounded-lg bg-red-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-red-700 disabled:opacity-50"
+                                className="rounded-lg bg-red-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-red-700"
                               >
                                 Delete
                               </button>
                               <button
                                 type="button"
-                                disabled={isBusy}
                                 onClick={() => setConfirmDeleteId(null)}
                                 className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
                               >
@@ -604,9 +551,8 @@ export function ParticipantsView() {
                               {p.paymentStatus === "draft" && (
                                 <button
                                   type="button"
-                                  disabled={isBusy}
                                   onClick={() => setSendModalParticipant(p)}
-                                  className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-blue-700 px-2.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-blue-800 disabled:opacity-50"
+                                  className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-blue-700 px-2.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-blue-800"
                                 >
                                   <Send className="h-3.5 w-3.5" />
                                   Send Mail
@@ -617,18 +563,16 @@ export function ParticipantsView() {
                                 <>
                                   <button
                                     type="button"
-                                    disabled={isBusy}
                                     onClick={() => void handleMarkPaid(p)}
-                                    className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-emerald-700 disabled:opacity-50"
+                                    className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-emerald-700"
                                   >
                                     <Check className="h-3.5 w-3.5" />
                                     Mark Paid
                                   </button>
                                   <button
                                     type="button"
-                                    disabled={isBusy}
                                     onClick={() => setSendModalParticipant(p)}
-                                    className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                                    className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
                                     title="Resend payment email"
                                   >
                                     <Send className="h-3.5 w-3.5 text-slate-500" />
@@ -639,9 +583,8 @@ export function ParticipantsView() {
                               {p.paymentStatus === "draft" && (
                                 <button
                                   type="button"
-                                  disabled={isBusy}
                                   onClick={() => void handleMarkPaid(p)}
-                                  className="shrink-0 whitespace-nowrap rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1.5 text-xs font-medium text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
+                                  className="shrink-0 whitespace-nowrap rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1.5 text-xs font-medium text-emerald-800 hover:bg-emerald-100"
                                   title="Mark payment done directly"
                                 >
                                   Mark Paid
@@ -652,9 +595,8 @@ export function ParticipantsView() {
                                 p.portfolioStatus === "pending" && (
                                   <button
                                     type="button"
-                                    disabled={isBusy}
                                     onClick={() => void handleUnmarkPaid(p)}
-                                    className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+                                    className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
                                     title="Undo paid status"
                                   >
                                     <Undo2 className="h-3.5 w-3.5" />
@@ -720,8 +662,10 @@ export function ParticipantsView() {
         onClose={() =>
           setFormModal({ open: false, mode: "create", participant: null })
         }
-        onSuccess={({ participant, stats: nextStats, emailResult, action }) => {
-          if (nextStats) setStats(nextStats);
+        onSuccess={({ participant, emailResult, action }) => {
+          upsertParticipant(participant);
+          if (emailResult) markEmailLogsStale();
+
           if (action === "edit") {
             showToast({
               tone: "success",
@@ -738,7 +682,7 @@ export function ParticipantsView() {
               message:
                 emailResult.deliveryMode === "preview"
                   ? `Saved ${participant.name} and logged payment email preview.`
-                  : `Saved ${participant.name} and sent payment link email.`,
+                  : `Saved ${participant.name} and sent payment email.`,
             });
           } else {
             showToast({
@@ -746,7 +690,6 @@ export function ParticipantsView() {
               message: `Added ${participant.name} as draft.`,
             });
           }
-          void loadParticipants();
         }}
       />
 
@@ -756,16 +699,16 @@ export function ParticipantsView() {
         settings={settings}
         emailConfig={emailConfig}
         onClose={() => setSendModalParticipant(null)}
-        onSent={({ participant, stats: nextStats, deliveryMode }) => {
-          if (nextStats) setStats(nextStats);
+        onSent={({ participant, deliveryMode }) => {
+          upsertParticipant(participant);
+          markEmailLogsStale();
           showToast({
             tone: "success",
             message:
               deliveryMode === "preview"
                 ? `Email preview logged for ${participant.name}. Marked Payment Sent.`
-                : `Payment link sent to ${participant.email}.`,
+                : `Payment email sent to ${participant.email}.`,
           });
-          void loadParticipants();
         }}
       />
 

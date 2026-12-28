@@ -2,7 +2,6 @@ import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { getDb } from "@/db";
 import { participants } from "@/db/schema";
-import { getDashboardStats } from "@/lib/data";
 import {
   formatZodError,
   updateParticipantSchema,
@@ -89,8 +88,7 @@ export async function PATCH(
       );
     }
 
-    const stats = await getDashboardStats();
-    return NextResponse.json({ participant: updated, stats });
+    return NextResponse.json({ participant: updated });
   } catch (err) {
     console.error("PATCH /api/participants/[id] failed:", err);
     return NextResponse.json(
@@ -123,8 +121,7 @@ export async function DELETE(
       );
     }
 
-    const stats = await getDashboardStats();
-    return NextResponse.json({ deletedId: deleted.id, stats });
+    return NextResponse.json({ deletedId: deleted.id });
   } catch (err) {
     console.error("DELETE /api/participants/[id] failed:", err);
     return NextResponse.json(

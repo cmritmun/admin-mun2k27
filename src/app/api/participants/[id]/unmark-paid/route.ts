@@ -1,8 +1,7 @@
-import { eq } from "drizzle-orm";
+import { and, eq, ne, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { getDb } from "@/db";
 import { participants } from "@/db/schema";
-import { getDashboardStats } from "@/lib/data";
 import {
   formatZodError,
   unmarkPaidSchema,
@@ -29,20 +28,40 @@ export async function POST(
     }
 
     const db = getDb();
-    const [existing] = await db
-      .select()
-      .from(participants)
-      .where(eq(participants.id, id))
-      .limit(1);
+    const force = parsed.data.force;
 
-    if (!existing) {
-      return NextResponse.json(
-        { error: "Participant not found" },
-        { status: 404 }
-      );
-    }
+    const [updated] = await db
+      .update(participants)
+      .set({
+        paymentStatus: sql`case when ${participants.lastEmailSentAt} is not null then 'mail_sent' else 'draft' end`,
+        paidAt: null,
+        portfolioStatus: "none",
+        ...(force ? { portfolio: null, portfolioAssignedAt: null } : {}),
+        updatedAt: new Date(),
+      })
+      .where(
+        force
+          ? eq(participants.id, id)
+          : and(
+              eq(participants.id, id),
+              ne(participants.portfolioStatus, "assigned")
+            )
+      )
+      .returning();
 
-    if (existing.portfolioStatus === "assigned" && !parsed.data.force) {
+    if (!updated) {
+      const [exists] = await db
+        .select({ portfolioStatus: participants.portfolioStatus })
+        .from(participants)
+        .where(eq(participants.id, id))
+        .limit(1);
+
+      if (!exists) {
+        return NextResponse.json(
+          { error: "Participant not found" },
+          { status: 404 }
+        );
+      }
       return NextResponse.json(
         {
           error:
@@ -52,24 +71,7 @@ export async function POST(
       );
     }
 
-    const nextPaymentStatus = existing.lastEmailSentAt ? "mail_sent" : "draft";
-    const [updated] = await db
-      .update(participants)
-      .set({
-        paymentStatus: nextPaymentStatus,
-        paidAt: null,
-        portfolioStatus: "none",
-        portfolio: parsed.data.force ? null : existing.portfolio,
-        portfolioAssignedAt: parsed.data.force
-          ? null
-          : existing.portfolioAssignedAt,
-        updatedAt: new Date(),
-      })
-      .where(eq(participants.id, id))
-      .returning();
-
-    const stats = await getDashboardStats();
-    return NextResponse.json({ participant: updated, stats });
+    return NextResponse.json({ participant: updated });
   } catch (err) {
     console.error("POST /api/participants/[id]/unmark-paid failed:", err);
     return NextResponse.json(
