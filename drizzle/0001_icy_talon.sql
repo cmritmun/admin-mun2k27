@@ -1,0 +1,2 @@
+ALTER TABLE "settings" ALTER COLUMN "event_name" SET DEFAULT 'CMRIT MUN Chapter II';--> statement-breakpoint
+ALTER TABLE "settings" ADD COLUMN "banner_url" text DEFAULT '/cmrit-mun-banner.png' NOT NULL;

@@ -1,0 +1,67 @@
+export type PaymentStatus = "draft" | "mail_sent" | "paid";
+export type PortfolioStatus = "none" | "pending" | "assigned";
+export type EmailDeliveryMode = "smtp" | "preview";
+export type EmailLogStatus = "sent" | "previewed" | "failed";
+
+export interface SettingsDTO {
+  id: number;
+  eventName: string;
+  bannerUrl: string;
+  defaultPaymentLink: string;
+  bankName: string;
+  accountName: string;
+  accountNumber: string;
+  ifscCode: string;
+  emailSubjectTemplate: string;
+  emailBodyTemplate: string;
+  updatedAt: string;
+}
+
+export interface ParticipantDTO {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  paymentLink: string;
+  paymentStatus: PaymentStatus;
+  emailSentCount: number;
+  lastEmailSentAt: string | null;
+  paidAt: string | null;
+  portfolioStatus: PortfolioStatus;
+  committee: string | null;
+  portfolio: string | null;
+  portfolioAssignedAt: string | null;
+  notes: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface EmailLogDTO {
+  id: string;
+  participantId: string;
+  participantName: string | null;
+  toEmail: string;
+  subject: string;
+  paymentLink: string;
+  bodyHtml: string;
+  bodyText: string;
+  deliveryMode: EmailDeliveryMode;
+  status: EmailLogStatus;
+  providerMessageId: string | null;
+  errorMessage: string | null;
+  sentAt: string;
+}
+
+export interface StatsDTO {
+  total: number;
+  draft: number;
+  mailSent: number;
+  paid: number;
+  portfolioPending: number;
+  portfolioAssigned: number;
+}
+
+export interface EmailConfigDTO {
+  mode: EmailDeliveryMode;
+  fromAddress: string;
+}

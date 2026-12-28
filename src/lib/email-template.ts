@@ -1,0 +1,331 @@
+import { getCommitteeFullName } from "./committees";
+
+export const DEFAULT_EVENT_NAME = "CMRIT MUN Chapter II";
+export const DEFAULT_EVENT_MOTTO = "Verity. Voice. Vision.";
+export const DEFAULT_EVENT_DATES = "28th – 30th January 2027";
+export const DEFAULT_BANNER_URL = "/cmrit-mun-banner.jpg";
+export const DEFAULT_CONFIRMATION_FORM_URL =
+  "https://forms.gle/dBmouCByCr2F6nbo8";
+
+export const DEFAULT_BANK_DETAILS = {
+  bankName: "HDFC BANK",
+  accountName: "CMR Institute of Technology - T&P",
+  accountNumber: "50100877590994",
+  ifscCode: "HDFC0001640",
+} as const;
+
+export const DEFAULT_EMAIL_SUBJECT_TEMPLATE =
+  "Official Payment Instructions & Confirmation Form — {{committee}} | {{eventName}}";
+
+export const DEFAULT_EMAIL_BODY_TEMPLATE = [
+  "Dear {{name}},",
+  "",
+  "Warm greetings from the Secretariat of {{eventName}} (28th – 30th January 2027).",
+  "",
+  "We are pleased to confirm that your registration has been recorded for {{committeeFull}} ({{committee}}). To secure your seat and proceed to portfolio assignment, please complete your registration fee via bank transfer using the official account details below, and then submit the payment confirmation form:",
+  "",
+  "{{paymentLink}}",
+  "",
+  "Kindly retain your transaction reference number / receipt before submitting the form. Once our Finance & Delegate Affairs team verifies your transfer, your registration will move into the pending queue for portfolio allocation within {{committee}}.",
+  "",
+  "Should you require any assistance or notice any discrepancy in your details listed above, please reply directly to this correspondence.",
+  "",
+  "Yours sincerely,",
+  "The Secretariat",
+  "{{eventName}}",
+  "Verity. Voice. Vision.",
+].join("\n");
+
+export interface EmailTemplateVars {
+  name: string;
+  email: string;
+  phone: string;
+  committee: string;
+  paymentLink: string;
+  eventName: string;
+  bankName?: string;
+  accountName?: string;
+  accountNumber?: string;
+  ifscCode?: string;
+}
+
+export function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+export function isSafeHttpUrl(value: string): boolean {
+  try {
+    const parsed = new URL(value.trim());
+    return parsed.protocol === "https:" || parsed.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
+export function isSafeBannerSrc(value: string): boolean {
+  const trimmed = value.trim();
+  if (!trimmed) return false;
+  if (trimmed.startsWith("cid:")) return true;
+  if (trimmed.startsWith("/") && !trimmed.startsWith("//")) return true;
+  return isSafeHttpUrl(trimmed);
+}
+
+function getResolvedVars(vars: EmailTemplateVars) {
+  const committeeCode = vars.committee?.trim() || "TBD";
+  const committeeFull = vars.committee?.trim()
+    ? getCommitteeFullName(vars.committee)
+    : "To be confirmed";
+
+  return {
+    name: vars.name,
+    email: vars.email,
+    phone: vars.phone,
+    committee: committeeCode,
+    committeeFull,
+    paymentLink: vars.paymentLink.trim(),
+    eventName: vars.eventName.trim() || DEFAULT_EVENT_NAME,
+    bankName: vars.bankName?.trim() || DEFAULT_BANK_DETAILS.bankName,
+    accountName: vars.accountName?.trim() || DEFAULT_BANK_DETAILS.accountName,
+    accountNumber:
+      vars.accountNumber?.trim() || DEFAULT_BANK_DETAILS.accountNumber,
+    ifscCode: vars.ifscCode?.trim() || DEFAULT_BANK_DETAILS.ifscCode,
+  };
+}
+
+type PlaceholderKey =
+  | "name"
+  | "email"
+  | "phone"
+  | "committee"
+  | "committeeFull"
+  | "paymentLink"
+  | "eventName"
+  | "bankName"
+  | "accountName"
+  | "accountNumber"
+  | "ifscCode";
+
+const PLACEHOLDER_REGEX =
+  /\{\{(name|email|phone|committee|committeeFull|paymentLink|eventName|bankName|accountName|accountNumber|ifscCode)\}\}/g;
+
+export function renderFormalPaymentEmail(
+  subjectTemplate: string,
+  bodyTemplate: string,
+  vars: EmailTemplateVars,
+  options?: {
+    bannerSrc?: string | null;
+    strictUrl?: boolean;
+  }
+): { subject: string; text: string; html: string } {
+  const resolved = getResolvedVars(vars);
+
+  if (options?.strictUrl && !isSafeHttpUrl(resolved.paymentLink)) {
+    throw new Error("Confirmation form link must be a valid http(s) URL");
+  }
+
+  const safeLinkHref = isSafeHttpUrl(resolved.paymentLink)
+    ? resolved.paymentLink
+    : DEFAULT_CONFIRMATION_FORM_URL;
+
+  const subject = subjectTemplate
+    .replace(PLACEHOLDER_REGEX, (_, key: PlaceholderKey) => resolved[key])
+    .replace(/[\r\n]+/g, " ")
+    .trim();
+
+  const textBody = bodyTemplate.replace(
+    PLACEHOLDER_REGEX,
+    (_, key: PlaceholderKey) => resolved[key]
+  );
+
+  const text = [
+    `${resolved.eventName.toUpperCase()} — ${DEFAULT_EVENT_MOTTO}`,
+    `${DEFAULT_EVENT_DATES} | Official Payment Instructions`,
+    "------------------------------------------------------------",
+    "",
+    textBody,
+    "",
+    "Delegate Registration Summary:",
+    `• Name: ${resolved.name}`,
+    `• Email: ${resolved.email}`,
+    `• Phone: ${resolved.phone}`,
+    `• Committee: ${resolved.committeeFull} (${resolved.committee})`,
+    "",
+    "Step 1 — Bank Transfer Details:",
+    `• Bank Name: ${resolved.bankName}`,
+    `• Account Name: ${resolved.accountName}`,
+    `• Account No.: ${resolved.accountNumber}`,
+    `• IFSC Code: ${resolved.ifscCode}`,
+    "",
+    "Step 2 — Payment Confirmation Form:",
+    safeLinkHref,
+  ].join("\n");
+
+  const safeEventName = escapeHtml(resolved.eventName);
+  const safeName = escapeHtml(resolved.name);
+  const safeEmail = escapeHtml(resolved.email);
+  const safePhone = escapeHtml(resolved.phone);
+  const safeCommitteeCode = escapeHtml(resolved.committee);
+  const safeCommitteeFull = escapeHtml(resolved.committeeFull);
+  const safePaymentLink = escapeHtml(safeLinkHref);
+  const safeBankName = escapeHtml(resolved.bankName);
+  const safeAccountName = escapeHtml(resolved.accountName);
+  const safeAccountNumber = escapeHtml(resolved.accountNumber);
+  const safeIfscCode = escapeHtml(resolved.ifscCode);
+
+  const candidateBanner = options?.bannerSrc?.trim() ?? DEFAULT_BANNER_URL;
+  const bannerHtml = isSafeBannerSrc(candidateBanner)
+    ? `<img src="${escapeHtml(candidateBanner)}" alt="${safeEventName} — ${DEFAULT_EVENT_MOTTO} (${DEFAULT_EVENT_DATES})" style="display:block;width:100%;max-width:600px;height:auto;border:0;" />`
+    : `<div style="padding:28px 32px 22px;text-align:center;background:#06332d;">
+        <p style="margin:0;font-family:Georgia,'Times New Roman',serif;font-size:26px;font-weight:700;letter-spacing:0.06em;color:#e7ba5a;">${safeEventName}</p>
+        <p style="margin:6px 0 0;font-family:Georgia,'Times New Roman',serif;font-size:13px;letter-spacing:0.16em;color:#f3d284;text-transform:uppercase;">${DEFAULT_EVENT_MOTTO}</p>
+        <p style="margin:8px 0 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:11px;letter-spacing:0.14em;color:#d1e7e2;text-transform:uppercase;">${DEFAULT_EVENT_DATES}</p>
+      </div>`;
+
+  const hasStandaloneLinkLine = bodyTemplate
+    .split(/\r?\n/)
+    .some((line) => line.trim() === "{{paymentLink}}");
+
+  const summaryTableHtml = `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:20px 0 16px;border:1px solid #d9d3c3;border-radius:4px;border-collapse:separate;background:#faf8f4;">
+    <tr>
+      <td colspan="2" style="padding:9px 16px;background:#efebe0;border-bottom:1px solid #d9d3c3;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:11px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:#06332d;">
+        Delegate Registration Summary
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:8px 16px;border-bottom:1px solid #e7e1d4;width:36%;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;font-weight:600;color:#475569;">Participant Name</td>
+      <td style="padding:8px 16px;border-bottom:1px solid #e7e1d4;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;color:#0f172a;font-weight:600;">${safeName}</td>
+    </tr>
+    <tr>
+      <td style="padding:8px 16px;border-bottom:1px solid #e7e1d4;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;font-weight:600;color:#475569;">Committee</td>
+      <td style="padding:8px 16px;border-bottom:1px solid #e7e1d4;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;color:#0f172a;">
+        <span style="display:inline-block;background:#06332d;color:#f3d284;font-size:11px;font-weight:700;letter-spacing:0.06em;padding:2px 8px;border-radius:3px;margin-right:6px;">${safeCommitteeCode}</span>
+        <span style="color:#334155;font-size:12px;">${safeCommitteeFull}</span>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:8px 16px;border-bottom:1px solid #e7e1d4;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;font-weight:600;color:#475569;">Email Address</td>
+      <td style="padding:8px 16px;border-bottom:1px solid #e7e1d4;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;color:#0f172a;">${safeEmail}</td>
+    </tr>
+    <tr>
+      <td style="padding:8px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;font-weight:600;color:#475569;">Phone Number</td>
+      <td style="padding:8px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;color:#0f172a;">${safePhone}</td>
+    </tr>
+  </table>`;
+
+  const bankDetailsHtml = `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 22px;border:1px solid #c59b3b;border-radius:4px;border-collapse:separate;background:#fcf9f1;">
+    <tr>
+      <td colspan="2" style="padding:10px 16px;background:#06332d;border-bottom:2px solid #c59b3b;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:11px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:#f3d284;">
+        Step 1 &middot; Official Bank Transfer Details
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:9px 16px;border-bottom:1px solid #e9e0c9;width:36%;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;font-weight:600;color:#52525b;">Bank Name</td>
+      <td style="padding:9px 16px;border-bottom:1px solid #e9e0c9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;font-weight:700;color:#0f172a;">${safeBankName}</td>
+    </tr>
+    <tr>
+      <td style="padding:9px 16px;border-bottom:1px solid #e9e0c9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;font-weight:600;color:#52525b;">Account Name</td>
+      <td style="padding:9px 16px;border-bottom:1px solid #e9e0c9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;font-weight:600;color:#0f172a;">${safeAccountName}</td>
+    </tr>
+    <tr>
+      <td style="padding:9px 16px;border-bottom:1px solid #e9e0c9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;font-weight:600;color:#52525b;">Account No.</td>
+      <td style="padding:9px 16px;border-bottom:1px solid #e9e0c9;font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:14px;font-weight:700;letter-spacing:0.06em;color:#06332d;">${safeAccountNumber}</td>
+    </tr>
+    <tr>
+      <td style="padding:9px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;font-weight:600;color:#52525b;">IFSC Code</td>
+      <td style="padding:9px 16px;font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:14px;font-weight:700;letter-spacing:0.06em;color:#06332d;">${safeIfscCode}</td>
+    </tr>
+  </table>`;
+
+  const confirmationFormHtml = `<div style="margin:0 0 24px;text-align:center;padding:18px 20px;background:#f4f7f6;border:1px solid #d5e2de;border-radius:4px;">
+    <p style="margin:0 0 12px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:11px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:#06332d;">
+      Step 2 &middot; Submit Payment Confirmation Form
+    </p>
+    <a href="${safePaymentLink}" target="_blank" rel="noopener noreferrer" style="display:inline-block;background:#06332d;color:#f8fafc;text-decoration:none;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;padding:13px 28px;border-radius:4px;border:1px solid #c59b3b;">Confirm Your Payment</a>
+    <p style="margin:10px 0 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;color:#475569;word-break:break-all;">Direct link: <a href="${safePaymentLink}" target="_blank" rel="noopener noreferrer" style="color:#06332d;font-weight:600;text-decoration:underline;">${safePaymentLink}</a></p>
+  </div>`;
+
+  const actionSectionHtml = `${summaryTableHtml}\n${bankDetailsHtml}\n${confirmationFormHtml}`;
+
+  const blocks = bodyTemplate.split(/\r?\n\r?\n/);
+  let insertedSection = false;
+
+  const renderedBlocks = blocks
+    .map((block) => {
+      const trimmed = block.trim();
+      if (!trimmed) return "";
+
+      if (trimmed === "{{paymentLink}}") {
+        insertedSection = true;
+        return actionSectionHtml;
+      }
+
+      const lines = trimmed.split(/\r?\n/).map((line) =>
+        escapeHtml(line).replace(PLACEHOLDER_REGEX, (_, key: PlaceholderKey) => {
+          if (key === "paymentLink") {
+            return `<a href="${safePaymentLink}" target="_blank" rel="noopener noreferrer" style="color:#06332d;font-weight:600;text-decoration:underline;word-break:break-all;">${safePaymentLink}</a>`;
+          }
+          if (key === "committee") {
+            return `<strong>${safeCommitteeCode}</strong>`;
+          }
+          return escapeHtml(resolved[key]);
+        })
+      );
+
+      return `<p style="margin:0 0 15px;font-family:Georgia,'Times New Roman',serif;font-size:15px;line-height:1.7;color:#1e293b;">${lines.join("<br />")}</p>`;
+    })
+    .filter(Boolean)
+    .join("\n");
+
+  const fallbackSection = insertedSection
+    ? ""
+    : hasStandaloneLinkLine
+      ? ""
+      : actionSectionHtml;
+
+  const html = `<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>${escapeHtml(subject)}</title>
+  </head>
+  <body style="margin:0;padding:24px 12px;background:#eceae4;font-family:Georgia,'Times New Roman',serif;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #c9c0aa;border-radius:4px;overflow:hidden;">
+      <tr>
+        <td style="padding:0;background:#06332d;font-size:0;line-height:0;">
+          ${bannerHtml}
+        </td>
+      </tr>
+      <tr>
+        <td style="padding:10px 18px;background:#06332d;border-top:2px solid #c59b3b;border-bottom:2px solid #c59b3b;text-align:center;">
+          <p style="margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:10px;font-weight:600;letter-spacing:0.12em;text-transform:uppercase;color:#f3d284;white-space:nowrap;">Official Payment Notice &middot; ${safeCommitteeCode} &middot; ${DEFAULT_EVENT_DATES}</p>
+        </td>
+      </tr>
+      <tr>
+        <td style="padding:28px 32px 24px;">
+          ${renderedBlocks}
+          ${fallbackSection}
+        </td>
+      </tr>
+      <tr>
+        <td style="padding:16px 32px;background:#faf8f4;border-top:1px solid #e2dac8;text-align:center;">
+          <p style="margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:11px;line-height:1.5;color:#64748b;">
+            This is an official communication from the Secretariat of <strong>${safeEventName}</strong> (${DEFAULT_EVENT_DATES}).<br />
+            If you have already completed your transfer and submitted the confirmation form, kindly disregard this message.
+          </p>
+        </td>
+      </tr>
+      <tr>
+        <td style="height:5px;background:#06332d;font-size:0;line-height:0;">&nbsp;</td>
+      </tr>
+    </table>
+  </body>
+</html>`;
+
+  return { subject, text, html };
+}
