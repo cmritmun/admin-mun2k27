@@ -69,8 +69,14 @@ function EmailHistoryBody({ participantId }: { participantId: string }) {
           >
             <div className="flex items-center justify-between gap-2">
               <EmailLogStatusBadge status={log.status} />
-              <span className="text-[11px] font-medium uppercase text-slate-400">
-                {log.deliveryMode}
+              <span
+                className={`rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${
+                  log.emailType === "portfolio"
+                    ? "bg-[#06332d] text-[#f3d284]"
+                    : "bg-slate-100 text-slate-600"
+                }`}
+              >
+                {log.emailType === "portfolio" ? "Portfolio" : "Payment"}
               </span>
             </div>
             <p className="mt-2 truncate text-xs font-medium text-slate-800">

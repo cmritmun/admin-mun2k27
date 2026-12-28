@@ -36,17 +36,47 @@ export const DEFAULT_EMAIL_BODY_TEMPLATE = [
   "Verity. Voice. Vision.",
 ].join("\n");
 
+export const DEFAULT_PORTFOLIO_EMAIL_SUBJECT_TEMPLATE =
+  "Official Portfolio Allocation — {{committee}} | {{eventName}}";
+
+export const DEFAULT_PORTFOLIO_EMAIL_BODY_TEMPLATE = [
+  "Dear {{name}},",
+  "",
+  "Congratulations! Your payment has been verified and your official allocation for {{eventName}} (28th – 30th January 2027) is now confirmed.",
+  "",
+  "{{allocationCard}}",
+  "",
+  "Further details including your committee Background Guide, Rules of Procedure, and reporting schedule will be shared shortly. Please review your allotment carefully and reach out by replying to this email if you have any questions.",
+  "",
+  "We look forward to welcoming you to committee sessions.",
+  "",
+  "Yours sincerely,",
+  "The Secretariat",
+  "{{eventName}}",
+  "Verity. Voice. Vision.",
+].join("\n");
+
 export interface EmailTemplateVars {
   name: string;
   email: string;
   phone: string;
   committee: string;
+  portfolio?: string;
   paymentLink: string;
   eventName: string;
   bankName?: string;
   accountName?: string;
   accountNumber?: string;
   ifscCode?: string;
+}
+
+export interface PortfolioEmailTemplateVars {
+  name: string;
+  email: string;
+  phone: string;
+  committee: string;
+  portfolio: string;
+  eventName: string;
 }
 
 export function escapeHtml(value: string): string {
@@ -75,6 +105,64 @@ export function isSafeBannerSrc(value: string): boolean {
   return isSafeHttpUrl(trimmed);
 }
 
+function wrapLetterheadHtml(params: {
+  subject: string;
+  eventName: string;
+  noticeLabel: string;
+  footerLine: string;
+  bannerSrc?: string | null;
+  bodyHtml: string;
+}): string {
+  const safeEventName = escapeHtml(params.eventName);
+  const candidateBanner = params.bannerSrc?.trim() ?? DEFAULT_BANNER_URL;
+  const bannerHtml = isSafeBannerSrc(candidateBanner)
+    ? `<img src="${escapeHtml(candidateBanner)}" alt="${safeEventName} — ${DEFAULT_EVENT_MOTTO} (${DEFAULT_EVENT_DATES})" style="display:block;width:100%;max-width:600px;height:auto;border:0;" />`
+    : `<div style="padding:28px 32px 22px;text-align:center;background:#06332d;">
+        <p style="margin:0;font-family:Georgia,'Times New Roman',serif;font-size:26px;font-weight:700;letter-spacing:0.06em;color:#e7ba5a;">${safeEventName}</p>
+        <p style="margin:6px 0 0;font-family:Georgia,'Times New Roman',serif;font-size:13px;letter-spacing:0.16em;color:#f3d284;text-transform:uppercase;">${DEFAULT_EVENT_MOTTO}</p>
+        <p style="margin:8px 0 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:11px;letter-spacing:0.14em;color:#d1e7e2;text-transform:uppercase;">${DEFAULT_EVENT_DATES}</p>
+      </div>`;
+
+  return `<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>${escapeHtml(params.subject)}</title>
+  </head>
+  <body style="margin:0;padding:24px 12px;background:#eceae4;font-family:Georgia,'Times New Roman',serif;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #c9c0aa;border-radius:4px;overflow:hidden;">
+      <tr>
+        <td style="padding:0;background:#06332d;font-size:0;line-height:0;">
+          ${bannerHtml}
+        </td>
+      </tr>
+      <tr>
+        <td style="padding:10px 18px;background:#06332d;border-top:2px solid #c59b3b;border-bottom:2px solid #c59b3b;text-align:center;">
+          <p style="margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:10px;font-weight:600;letter-spacing:0.12em;text-transform:uppercase;color:#f3d284;white-space:nowrap;">${escapeHtml(params.noticeLabel)}</p>
+        </td>
+      </tr>
+      <tr>
+        <td style="padding:28px 32px 24px;">
+          ${params.bodyHtml}
+        </td>
+      </tr>
+      <tr>
+        <td style="padding:16px 32px;background:#faf8f4;border-top:1px solid #e2dac8;text-align:center;">
+          <p style="margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:11px;line-height:1.5;color:#64748b;">
+            This is an official communication from the Secretariat of <strong>${safeEventName}</strong> (${DEFAULT_EVENT_DATES}).<br />
+            ${escapeHtml(params.footerLine)}
+          </p>
+        </td>
+      </tr>
+      <tr>
+        <td style="height:5px;background:#06332d;font-size:0;line-height:0;">&nbsp;</td>
+      </tr>
+    </table>
+  </body>
+</html>`;
+}
+
 function getResolvedVars(vars: EmailTemplateVars) {
   const committeeCode = vars.committee?.trim() || "TBD";
   const committeeFull = vars.committee?.trim()
@@ -87,6 +175,7 @@ function getResolvedVars(vars: EmailTemplateVars) {
     phone: vars.phone,
     committee: committeeCode,
     committeeFull,
+    portfolio: vars.portfolio?.trim() || "Pending Assignment",
     paymentLink: vars.paymentLink.trim(),
     eventName: vars.eventName.trim() || DEFAULT_EVENT_NAME,
     bankName: vars.bankName?.trim() || DEFAULT_BANK_DETAILS.bankName,
@@ -103,6 +192,7 @@ type PlaceholderKey =
   | "phone"
   | "committee"
   | "committeeFull"
+  | "portfolio"
   | "paymentLink"
   | "eventName"
   | "bankName"
@@ -111,7 +201,7 @@ type PlaceholderKey =
   | "ifscCode";
 
 const PLACEHOLDER_REGEX =
-  /\{\{(name|email|phone|committee|committeeFull|paymentLink|eventName|bankName|accountName|accountNumber|ifscCode)\}\}/g;
+  /\{\{(name|email|phone|committee|committeeFull|portfolio|paymentLink|eventName|bankName|accountName|accountNumber|ifscCode)\}\}/g;
 
 export function renderFormalPaymentEmail(
   subjectTemplate: string,
@@ -165,7 +255,6 @@ export function renderFormalPaymentEmail(
     safeLinkHref,
   ].join("\n");
 
-  const safeEventName = escapeHtml(resolved.eventName);
   const safeName = escapeHtml(resolved.name);
   const safeEmail = escapeHtml(resolved.email);
   const safePhone = escapeHtml(resolved.phone);
@@ -176,15 +265,6 @@ export function renderFormalPaymentEmail(
   const safeAccountName = escapeHtml(resolved.accountName);
   const safeAccountNumber = escapeHtml(resolved.accountNumber);
   const safeIfscCode = escapeHtml(resolved.ifscCode);
-
-  const candidateBanner = options?.bannerSrc?.trim() ?? DEFAULT_BANNER_URL;
-  const bannerHtml = isSafeBannerSrc(candidateBanner)
-    ? `<img src="${escapeHtml(candidateBanner)}" alt="${safeEventName} — ${DEFAULT_EVENT_MOTTO} (${DEFAULT_EVENT_DATES})" style="display:block;width:100%;max-width:600px;height:auto;border:0;" />`
-    : `<div style="padding:28px 32px 22px;text-align:center;background:#06332d;">
-        <p style="margin:0;font-family:Georgia,'Times New Roman',serif;font-size:26px;font-weight:700;letter-spacing:0.06em;color:#e7ba5a;">${safeEventName}</p>
-        <p style="margin:6px 0 0;font-family:Georgia,'Times New Roman',serif;font-size:13px;letter-spacing:0.16em;color:#f3d284;text-transform:uppercase;">${DEFAULT_EVENT_MOTTO}</p>
-        <p style="margin:8px 0 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:11px;letter-spacing:0.14em;color:#d1e7e2;text-transform:uppercase;">${DEFAULT_EVENT_DATES}</p>
-      </div>`;
 
   const hasStandaloneLinkLine = bodyTemplate
     .split(/\r?\n/)
@@ -287,45 +367,145 @@ export function renderFormalPaymentEmail(
       ? ""
       : actionSectionHtml;
 
-  const html = `<!DOCTYPE html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>${escapeHtml(subject)}</title>
-  </head>
-  <body style="margin:0;padding:24px 12px;background:#eceae4;font-family:Georgia,'Times New Roman',serif;">
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #c9c0aa;border-radius:4px;overflow:hidden;">
-      <tr>
-        <td style="padding:0;background:#06332d;font-size:0;line-height:0;">
-          ${bannerHtml}
-        </td>
-      </tr>
-      <tr>
-        <td style="padding:10px 18px;background:#06332d;border-top:2px solid #c59b3b;border-bottom:2px solid #c59b3b;text-align:center;">
-          <p style="margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:10px;font-weight:600;letter-spacing:0.12em;text-transform:uppercase;color:#f3d284;white-space:nowrap;">Official Payment Notice &middot; ${safeCommitteeCode} &middot; ${DEFAULT_EVENT_DATES}</p>
-        </td>
-      </tr>
-      <tr>
-        <td style="padding:28px 32px 24px;">
-          ${renderedBlocks}
-          ${fallbackSection}
-        </td>
-      </tr>
-      <tr>
-        <td style="padding:16px 32px;background:#faf8f4;border-top:1px solid #e2dac8;text-align:center;">
-          <p style="margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:11px;line-height:1.5;color:#64748b;">
-            This is an official communication from the Secretariat of <strong>${safeEventName}</strong> (${DEFAULT_EVENT_DATES}).<br />
-            If you have already completed your transfer and submitted the confirmation form, kindly disregard this message.
-          </p>
-        </td>
-      </tr>
-      <tr>
-        <td style="height:5px;background:#06332d;font-size:0;line-height:0;">&nbsp;</td>
-      </tr>
-    </table>
-  </body>
-</html>`;
+  const html = wrapLetterheadHtml({
+    subject,
+    eventName: resolved.eventName,
+    noticeLabel: `Official Payment Notice · ${resolved.committee} · ${DEFAULT_EVENT_DATES}`,
+    footerLine:
+      "If you have already completed your transfer and submitted the confirmation form, kindly disregard this message.",
+    bannerSrc: options?.bannerSrc,
+    bodyHtml: `${renderedBlocks}\n${fallbackSection}`,
+  });
+
+  return { subject, text, html };
+}
+
+export function renderFormalPortfolioEmail(
+  subjectTemplate: string,
+  bodyTemplate: string,
+  vars: PortfolioEmailTemplateVars,
+  options?: {
+    bannerSrc?: string | null;
+  }
+): { subject: string; text: string; html: string } {
+  const resolved = getResolvedVars({
+    ...vars,
+    paymentLink: "",
+  });
+
+  const subject = subjectTemplate
+    .replace(PLACEHOLDER_REGEX, (_, key: PlaceholderKey) => resolved[key])
+    .replace(/[\r\n]+/g, " ")
+    .trim();
+
+  const allocationText = [
+    "Official Portfolio Allocation:",
+    `• Delegate Name: ${resolved.name}`,
+    `• Committee: ${resolved.committeeFull} (${resolved.committee})`,
+    `• Allotted Portfolio: ${resolved.portfolio}`,
+    `• Email: ${resolved.email}`,
+    `• Phone: ${resolved.phone}`,
+    "• Status: Confirmed & Allotted",
+  ].join("\n");
+
+  const textBody = bodyTemplate
+    .replaceAll("{{allocationCard}}", allocationText)
+    .replace(PLACEHOLDER_REGEX, (_, key: PlaceholderKey) => resolved[key]);
+
+  const text = [
+    `${resolved.eventName.toUpperCase()} — ${DEFAULT_EVENT_MOTTO}`,
+    `${DEFAULT_EVENT_DATES} | Official Portfolio Allocation`,
+    "------------------------------------------------------------",
+    "",
+    textBody,
+    ...(bodyTemplate.includes("{{allocationCard}}")
+      ? []
+      : ["", allocationText]),
+  ].join("\n");
+
+  const safeName = escapeHtml(resolved.name);
+  const safeEmail = escapeHtml(resolved.email);
+  const safePhone = escapeHtml(resolved.phone);
+  const safeCommitteeCode = escapeHtml(resolved.committee);
+  const safeCommitteeFull = escapeHtml(resolved.committeeFull);
+  const safePortfolio = escapeHtml(resolved.portfolio);
+
+  const allocationCardHtml = `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:22px 0;border:1px solid #c59b3b;border-radius:4px;border-collapse:separate;background:#fcf9f1;">
+    <tr>
+      <td colspan="2" style="padding:10px 16px;background:#06332d;border-bottom:2px solid #c59b3b;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:11px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:#f3d284;">
+        Official Allocation Details
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:9px 16px;border-bottom:1px solid #e9e0c9;width:36%;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;font-weight:600;color:#52525b;">Delegate Name</td>
+      <td style="padding:9px 16px;border-bottom:1px solid #e9e0c9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;font-weight:600;color:#0f172a;">${safeName}</td>
+    </tr>
+    <tr>
+      <td style="padding:9px 16px;border-bottom:1px solid #e9e0c9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;font-weight:600;color:#52525b;">Committee</td>
+      <td style="padding:9px 16px;border-bottom:1px solid #e9e0c9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;color:#0f172a;">
+        <span style="display:inline-block;background:#06332d;color:#f3d284;font-size:11px;font-weight:700;letter-spacing:0.06em;padding:2px 8px;border-radius:3px;margin-right:6px;">${safeCommitteeCode}</span>
+        <span style="color:#334155;font-size:12px;">${safeCommitteeFull}</span>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:12px 16px;border-bottom:1px solid #e9e0c9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;font-weight:600;color:#52525b;">Allotted Portfolio</td>
+      <td style="padding:12px 16px;border-bottom:1px solid #e9e0c9;font-family:Georgia,'Times New Roman',serif;font-size:18px;font-weight:700;color:#06332d;">${safePortfolio}</td>
+    </tr>
+    <tr>
+      <td style="padding:9px 16px;border-bottom:1px solid #e9e0c9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;font-weight:600;color:#52525b;">Email / Phone</td>
+      <td style="padding:9px 16px;border-bottom:1px solid #e9e0c9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;color:#334155;">${safeEmail} &middot; ${safePhone}</td>
+    </tr>
+    <tr>
+      <td style="padding:9px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;font-weight:600;color:#52525b;">Status</td>
+      <td style="padding:9px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;font-weight:700;color:#047857;">Confirmed &amp; Allotted</td>
+    </tr>
+  </table>`;
+
+  const blocks = bodyTemplate.split(/\r?\n\r?\n/);
+  let insertedCard = false;
+
+  const renderedBlocks = blocks
+    .map((block) => {
+      const trimmed = block.trim();
+      if (!trimmed) return "";
+
+      if (trimmed === "{{allocationCard}}") {
+        insertedCard = true;
+        return allocationCardHtml;
+      }
+
+      const lines = trimmed.split(/\r?\n/).map((line) =>
+        escapeHtml(line).replace(
+          /\{\{(name|email|phone|committee|committeeFull|portfolio|paymentLink|eventName|bankName|accountName|accountNumber|ifscCode|allocationCard)\}\}/g,
+          (_, key: PlaceholderKey | "allocationCard") => {
+            if (key === "allocationCard") {
+              insertedCard = true;
+              return allocationCardHtml;
+            }
+            if (key === "committee" || key === "portfolio") {
+              return `<strong>${escapeHtml(resolved[key])}</strong>`;
+            }
+            return escapeHtml(resolved[key]);
+          }
+        )
+      );
+
+      return `<p style="margin:0 0 15px;font-family:Georgia,'Times New Roman',serif;font-size:15px;line-height:1.7;color:#1e293b;">${lines.join("<br />")}</p>`;
+    })
+    .filter(Boolean)
+    .join("\n");
+
+  const fallbackCard = insertedCard ? "" : allocationCardHtml;
+
+  const html = wrapLetterheadHtml({
+    subject,
+    eventName: resolved.eventName,
+    noticeLabel: `Official Portfolio Allocation · ${resolved.committee} · ${DEFAULT_EVENT_DATES}`,
+    footerLine:
+      "Please retain this correspondence for conference check-in and committee verification.",
+    bannerSrc: options?.bannerSrc,
+    bodyHtml: `${renderedBlocks}\n${fallbackCard}`,
+  });
 
   return { subject, text, html };
 }

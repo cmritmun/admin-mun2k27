@@ -9,8 +9,12 @@ import {
   DEFAULT_EMAIL_BODY_TEMPLATE,
   DEFAULT_EMAIL_SUBJECT_TEMPLATE,
   DEFAULT_EVENT_NAME,
+  DEFAULT_PORTFOLIO_EMAIL_BODY_TEMPLATE,
+  DEFAULT_PORTFOLIO_EMAIL_SUBJECT_TEMPLATE,
   renderFormalPaymentEmail,
+  renderFormalPortfolioEmail,
   type EmailTemplateVars,
+  type PortfolioEmailTemplateVars,
 } from "./email-template";
 
 export {
@@ -20,8 +24,12 @@ export {
   DEFAULT_EMAIL_BODY_TEMPLATE,
   DEFAULT_EMAIL_SUBJECT_TEMPLATE,
   DEFAULT_EVENT_NAME,
+  DEFAULT_PORTFOLIO_EMAIL_BODY_TEMPLATE,
+  DEFAULT_PORTFOLIO_EMAIL_SUBJECT_TEMPLATE,
   renderFormalPaymentEmail,
+  renderFormalPortfolioEmail,
   type EmailTemplateVars,
+  type PortfolioEmailTemplateVars,
 };
 
 export interface InlineBannerAttachment {

@@ -2,7 +2,10 @@ import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { getDb } from "@/db";
 import { participants } from "@/db/schema";
-import { getDashboardStats } from "@/lib/data";
+import {
+  getDashboardStats,
+  sendPortfolioEmailForParticipant,
+} from "@/lib/data";
 import {
   assignPortfolioSchema,
   formatZodError,
@@ -65,8 +68,37 @@ export async function POST(
       .where(eq(participants.id, id))
       .returning();
 
+    let emailResult: {
+      ok: boolean;
+      deliveryMode?: string;
+      status?: string;
+      error?: string;
+    } | null = null;
+    let finalParticipant = updated;
+
+    if (parsed.data.sendEmail) {
+      const sent = await sendPortfolioEmailForParticipant(id);
+      if (sent.ok) {
+        finalParticipant = sent.participant;
+        emailResult = {
+          ok: true,
+          deliveryMode: sent.delivery.deliveryMode,
+          status: sent.delivery.status,
+        };
+      } else {
+        emailResult = {
+          ok: false,
+          error: sent.error,
+        };
+      }
+    }
+
     const stats = await getDashboardStats();
-    return NextResponse.json({ participant: updated, stats });
+    return NextResponse.json({
+      participant: finalParticipant,
+      emailResult,
+      stats,
+    });
   } catch (err) {
     console.error("POST /api/participants/[id]/assign-portfolio failed:", err);
     return NextResponse.json(

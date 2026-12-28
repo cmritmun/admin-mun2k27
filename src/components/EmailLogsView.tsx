@@ -108,18 +108,33 @@ export function EmailLogsView() {
                       <p className="text-xs text-slate-500">{log.toEmail}</p>
                     </td>
                     <td className="px-3 py-3.5">
+                      <div className="mb-1 flex items-center gap-2">
+                        <span
+                          className={`inline-flex shrink-0 items-center rounded px-1.5 py-0.5 text-[10px] font-semibold tracking-wider uppercase ${
+                            log.emailType === "portfolio"
+                              ? "bg-[#06332d] text-[#f3d284]"
+                              : "bg-slate-100 text-slate-700"
+                          }`}
+                        >
+                          {log.emailType === "portfolio"
+                            ? "Portfolio"
+                            : "Payment"}
+                        </span>
+                      </div>
                       <p className="max-w-[240px] truncate text-slate-800">
                         {log.subject}
                       </p>
-                      <a
-                        href={log.paymentLink}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="mt-0.5 inline-flex items-center gap-1 text-xs text-blue-700 hover:underline"
-                      >
-                        {truncateUrl(log.paymentLink, 30)}
-                        <ExternalLink className="h-3 w-3 shrink-0" />
-                      </a>
+                      {log.paymentLink && (
+                        <a
+                          href={log.paymentLink}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="mt-0.5 inline-flex items-center gap-1 text-xs text-blue-700 hover:underline"
+                        >
+                          {truncateUrl(log.paymentLink, 30)}
+                          <ExternalLink className="h-3 w-3 shrink-0" />
+                        </a>
+                      )}
                       {log.errorMessage && (
                         <p className="mt-1 max-w-[240px] truncate text-xs text-red-600">
                           {log.errorMessage}

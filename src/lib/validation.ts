@@ -86,6 +86,7 @@ export const sendEmailSchema = z.object({
 export const assignPortfolioSchema = z.object({
   committee: committeeSchema,
   portfolio: z.string().trim().min(1, "Portfolio is required").max(160),
+  sendEmail: z.boolean().optional().default(true),
 });
 
 export const unmarkPaidSchema = z.object({
@@ -109,6 +110,16 @@ export const updateSettingsSchema = z.object({
     .string()
     .trim()
     .min(1, "Body template is required")
+    .max(5000),
+  portfolioEmailSubjectTemplate: z
+    .string()
+    .trim()
+    .min(1, "Portfolio email subject template is required")
+    .max(240),
+  portfolioEmailBodyTemplate: z
+    .string()
+    .trim()
+    .min(1, "Portfolio email body template is required")
     .max(5000),
 });
 

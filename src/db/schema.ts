@@ -11,6 +11,7 @@ export type PaymentStatus = "draft" | "mail_sent" | "paid";
 export type PortfolioStatus = "none" | "pending" | "assigned";
 export type EmailDeliveryMode = "smtp" | "preview";
 export type EmailLogStatus = "sent" | "previewed" | "failed";
+export type EmailType = "payment" | "portfolio";
 
 export const participants = pgTable(
   "participants",
@@ -36,6 +37,12 @@ export const participants = pgTable(
     portfolioAssignedAt: timestamp("portfolio_assigned_at", {
       withTimezone: true,
     }),
+    portfolioEmailSentCount: integer("portfolio_email_sent_count")
+      .notNull()
+      .default(0),
+    lastPortfolioEmailSentAt: timestamp("last_portfolio_email_sent_at", {
+      withTimezone: true,
+    }),
     notes: text("notes"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
@@ -59,6 +66,7 @@ export const emailLogs = pgTable(
     participantId: uuid("participant_id")
       .notNull()
       .references(() => participants.id, { onDelete: "cascade" }),
+    emailType: text("email_type").$type<EmailType>().notNull().default("payment"),
     toEmail: text("to_email").notNull(),
     subject: text("subject").notNull(),
     paymentLink: text("payment_link").notNull(),
@@ -91,6 +99,14 @@ export const settings = pgTable("settings", {
   ifscCode: text("ifsc_code").notNull().default("HDFC0001640"),
   emailSubjectTemplate: text("email_subject_template").notNull(),
   emailBodyTemplate: text("email_body_template").notNull(),
+  portfolioEmailSubjectTemplate: text("portfolio_email_subject_template")
+    .notNull()
+    .default("Official Portfolio Allocation — {{committee}} | {{eventName}}"),
+  portfolioEmailBodyTemplate: text("portfolio_email_body_template")
+    .notNull()
+    .default(
+      "Dear {{name}},\n\nCongratulations! Your payment has been verified and your official allocation for {{eventName}} (28th – 30th January 2027) is now confirmed.\n\n{{allocationCard}}\n\nFurther details including your committee Background Guide, Rules of Procedure, and reporting schedule will be shared shortly. Please review your allotment carefully and reach out by replying to this email if you have any questions.\n\nWe look forward to welcoming you to committee sessions.\n\nYours sincerely,\nThe Secretariat\n{{eventName}}\nVerity. Voice. Vision."
+    ),
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()
     .defaultNow(),

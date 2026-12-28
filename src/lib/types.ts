@@ -2,6 +2,7 @@ export type PaymentStatus = "draft" | "mail_sent" | "paid";
 export type PortfolioStatus = "none" | "pending" | "assigned";
 export type EmailDeliveryMode = "smtp" | "preview";
 export type EmailLogStatus = "sent" | "previewed" | "failed";
+export type EmailType = "payment" | "portfolio";
 
 export interface SettingsDTO {
   id: number;
@@ -14,6 +15,8 @@ export interface SettingsDTO {
   ifscCode: string;
   emailSubjectTemplate: string;
   emailBodyTemplate: string;
+  portfolioEmailSubjectTemplate: string;
+  portfolioEmailBodyTemplate: string;
   updatedAt: string;
 }
 
@@ -31,6 +34,8 @@ export interface ParticipantDTO {
   committee: string | null;
   portfolio: string | null;
   portfolioAssignedAt: string | null;
+  portfolioEmailSentCount: number;
+  lastPortfolioEmailSentAt: string | null;
   notes: string | null;
   createdAt: string;
   updatedAt: string;
@@ -40,6 +45,7 @@ export interface EmailLogDTO {
   id: string;
   participantId: string;
   participantName: string | null;
+  emailType: EmailType;
   toEmail: string;
   subject: string;
   paymentLink: string;

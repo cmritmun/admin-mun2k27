@@ -20,6 +20,7 @@ export async function GET(request: NextRequest) {
         id: emailLogs.id,
         participantId: emailLogs.participantId,
         participantName: participants.name,
+        emailType: emailLogs.emailType,
         toEmail: emailLogs.toEmail,
         subject: emailLogs.subject,
         paymentLink: emailLogs.paymentLink,

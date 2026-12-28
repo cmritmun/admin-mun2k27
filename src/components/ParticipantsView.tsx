@@ -662,7 +662,8 @@ export function ParticipantsView() {
                                   </button>
                                 )}
 
-                              {p.emailSentCount > 0 && (
+                              {(p.emailSentCount > 0 ||
+                                p.portfolioEmailSentCount > 0) && (
                                 <button
                                   type="button"
                                   onClick={() => setHistoryParticipant(p)}

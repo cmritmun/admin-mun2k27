@@ -47,6 +47,8 @@ export async function PATCH(request: Request) {
         ifscCode: parsed.data.ifscCode,
         emailSubjectTemplate: parsed.data.emailSubjectTemplate,
         emailBodyTemplate: parsed.data.emailBodyTemplate,
+        portfolioEmailSubjectTemplate: parsed.data.portfolioEmailSubjectTemplate,
+        portfolioEmailBodyTemplate: parsed.data.portfolioEmailBodyTemplate,
         updatedAt: new Date(),
       })
       .where(eq(settings.id, 1))

@@ -2,10 +2,13 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { CheckCircle2, Save } from "lucide-react";
-import { buildPreviewEmail } from "@/lib/email-preview";
+import {
+  buildPreviewEmail,
+  buildPreviewPortfolioEmail,
+} from "@/lib/email-preview";
 import { useAppContext } from "./AppProvider";
 
-const PLACEHOLDERS = [
+const PAYMENT_PLACEHOLDERS = [
   "{{name}}",
   "{{committee}}",
   "{{committeeFull}}",
@@ -19,9 +22,23 @@ const PLACEHOLDERS = [
   "{{eventName}}",
 ] as const;
 
+const PORTFOLIO_PLACEHOLDERS = [
+  "{{name}}",
+  "{{committee}}",
+  "{{committeeFull}}",
+  "{{portfolio}}",
+  "{{allocationCard}}",
+  "{{email}}",
+  "{{phone}}",
+  "{{eventName}}",
+] as const;
+
+type TemplateTab = "payment" | "portfolio";
+
 export function SettingsView() {
   const { emailConfig, setEmailConfig, showToast } = useAppContext();
 
+  const [templateTab, setTemplateTab] = useState<TemplateTab>("payment");
   const [eventName, setEventName] = useState("");
   const [bannerUrl, setBannerUrl] = useState("/cmrit-mun-banner.jpg");
   const [defaultPaymentLink, setDefaultPaymentLink] = useState(
@@ -35,6 +52,10 @@ export function SettingsView() {
   const [ifscCode, setIfscCode] = useState("HDFC0001640");
   const [emailSubjectTemplate, setEmailSubjectTemplate] = useState("");
   const [emailBodyTemplate, setEmailBodyTemplate] = useState("");
+  const [portfolioEmailSubjectTemplate, setPortfolioEmailSubjectTemplate] =
+    useState("");
+  const [portfolioEmailBodyTemplate, setPortfolioEmailBodyTemplate] =
+    useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -56,6 +77,12 @@ export function SettingsView() {
         setIfscCode(data.settings.ifscCode ?? "HDFC0001640");
         setEmailSubjectTemplate(data.settings.emailSubjectTemplate ?? "");
         setEmailBodyTemplate(data.settings.emailBodyTemplate ?? "");
+        setPortfolioEmailSubjectTemplate(
+          data.settings.portfolioEmailSubjectTemplate ?? ""
+        );
+        setPortfolioEmailBodyTemplate(
+          data.settings.portfolioEmailBodyTemplate ?? ""
+        );
         if (data.emailConfig) setEmailConfig(data.emailConfig);
       })
       .catch(() => {
@@ -69,38 +96,55 @@ export function SettingsView() {
     };
   }, [setEmailConfig]);
 
-  const preview = useMemo(
-    () =>
-      buildPreviewEmail(
-        emailSubjectTemplate,
-        emailBodyTemplate,
+  const preview = useMemo(() => {
+    if (templateTab === "portfolio") {
+      return buildPreviewPortfolioEmail(
+        portfolioEmailSubjectTemplate,
+        portfolioEmailBodyTemplate,
         {
           name: "Ananya Verma",
           email: "ananya@example.com",
           phone: "+91 98765 43210",
           committee: "DISEC",
-          paymentLink:
-            defaultPaymentLink || "https://forms.gle/dBmouCByCr2F6nbo8",
+          portfolio: "France",
           eventName: eventName || "CMRIT MUN Chapter II",
-          bankName,
-          accountName,
-          accountNumber,
-          ifscCode,
         },
         bannerUrl
-      ),
-    [
+      );
+    }
+
+    return buildPreviewEmail(
       emailSubjectTemplate,
       emailBodyTemplate,
-      defaultPaymentLink,
-      eventName,
-      bankName,
-      accountName,
-      accountNumber,
-      ifscCode,
-      bannerUrl,
-    ]
-  );
+      {
+        name: "Ananya Verma",
+        email: "ananya@example.com",
+        phone: "+91 98765 43210",
+        committee: "DISEC",
+        paymentLink:
+          defaultPaymentLink || "https://forms.gle/dBmouCByCr2F6nbo8",
+        eventName: eventName || "CMRIT MUN Chapter II",
+        bankName,
+        accountName,
+        accountNumber,
+        ifscCode,
+      },
+      bannerUrl
+    );
+  }, [
+    templateTab,
+    emailSubjectTemplate,
+    emailBodyTemplate,
+    portfolioEmailSubjectTemplate,
+    portfolioEmailBodyTemplate,
+    defaultPaymentLink,
+    eventName,
+    bankName,
+    accountName,
+    accountNumber,
+    ifscCode,
+    bannerUrl,
+  ]);
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
@@ -120,6 +164,8 @@ export function SettingsView() {
           ifscCode,
           emailSubjectTemplate,
           emailBodyTemplate,
+          portfolioEmailSubjectTemplate,
+          portfolioEmailBodyTemplate,
         }),
       });
       const data = await res.json();
@@ -146,7 +192,7 @@ export function SettingsView() {
         </h1>
         <p className="mt-1 text-sm text-slate-500">
           Configure the CMRIT MUN Chapter II banner, email-only bank transfer
-          details, confirmation form link, and formal email template.
+          details, confirmation form link, and both formal email templates.
         </p>
       </div>
 
@@ -235,7 +281,7 @@ EMAIL_FROM="CMRIT MUN Secretariat <mun@cmritonline.ac.in>"`}
         >
           <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
             <h2 className="text-sm font-semibold text-slate-900">
-              Conference, Bank Details &amp; Email Template
+              Conference, Bank Details &amp; Email Templates
             </h2>
 
             {error && (
@@ -285,7 +331,7 @@ EMAIL_FROM="CMRIT MUN Secretariat <mun@cmritonline.ac.in>"`}
 
             <div className="space-y-3 rounded-xl border border-[#e3d9be] bg-[#fcf9f1] p-3.5">
               <p className="text-[11px] font-bold tracking-wider text-[#06332d] uppercase">
-                Bank Transfer Details (Included in Email Only)
+                Bank Transfer Details (Included in Payment Email Only)
               </p>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
@@ -366,63 +412,150 @@ EMAIL_FROM="CMRIT MUN Secretariat <mun@cmritonline.ac.in>"`}
                 placeholder="https://forms.gle/dBmouCByCr2F6nbo8"
                 className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none"
               />
-              <p className="mt-1 text-xs text-slate-500">
-                Auto-fills the confirmation form field whenever you add a new
-                participant.
-              </p>
             </div>
 
-            <div>
-              <label
-                htmlFor="settings-subject"
-                className="mb-1.5 block text-xs font-semibold text-slate-700"
-              >
-                Email Subject
-              </label>
-              <input
-                id="settings-subject"
-                type="text"
-                required
-                value={emailSubjectTemplate}
-                onChange={(e) => setEmailSubjectTemplate(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
-                <label
-                  htmlFor="settings-body"
-                  className="text-xs font-semibold text-slate-700"
+            {/* Template Switcher Tabs */}
+            <div className="border-t border-slate-100 pt-4">
+              <div className="mb-4 flex gap-1.5 rounded-lg bg-slate-100 p-1">
+                <button
+                  type="button"
+                  onClick={() => setTemplateTab("payment")}
+                  className={`flex-1 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    templateTab === "payment"
+                      ? "bg-[#062a25] text-white shadow-sm"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
                 >
-                  Email Body
-                </label>
-                <div className="flex flex-wrap gap-1">
-                  {PLACEHOLDERS.map((token) => (
-                    <button
-                      key={token}
-                      type="button"
-                      onClick={() =>
-                        setEmailBodyTemplate(
-                          (prev) =>
-                            `${prev}${prev.endsWith("\n") || prev === "" ? "" : " "}${token}`
-                        )
-                      }
-                      className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-medium text-slate-700 hover:bg-slate-200"
-                    >
-                      {token}
-                    </button>
-                  ))}
-                </div>
+                  1. Payment Instructions Mail
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTemplateTab("portfolio")}
+                  className={`flex-1 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    templateTab === "portfolio"
+                      ? "bg-[#062a25] text-white shadow-sm"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  2. Portfolio Allocation Mail
+                </button>
               </div>
-              <textarea
-                id="settings-body"
-                required
-                rows={12}
-                value={emailBodyTemplate}
-                onChange={(e) => setEmailBodyTemplate(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 font-mono text-xs leading-relaxed text-slate-900 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none"
-              />
+
+              {templateTab === "payment" ? (
+                <div className="space-y-4">
+                  <div>
+                    <label
+                      htmlFor="settings-subject"
+                      className="mb-1.5 block text-xs font-semibold text-slate-700"
+                    >
+                      Payment Email Subject
+                    </label>
+                    <input
+                      id="settings-subject"
+                      type="text"
+                      required
+                      value={emailSubjectTemplate}
+                      onChange={(e) => setEmailSubjectTemplate(e.target.value)}
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                      <label
+                        htmlFor="settings-body"
+                        className="text-xs font-semibold text-slate-700"
+                      >
+                        Payment Email Body
+                      </label>
+                      <div className="flex flex-wrap gap-1">
+                        {PAYMENT_PLACEHOLDERS.map((token) => (
+                          <button
+                            key={token}
+                            type="button"
+                            onClick={() =>
+                              setEmailBodyTemplate(
+                                (prev) =>
+                                  `${prev}${prev.endsWith("\n") || prev === "" ? "" : " "}${token}`
+                              )
+                            }
+                            className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-medium text-slate-700 hover:bg-slate-200"
+                          >
+                            {token}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <textarea
+                      id="settings-body"
+                      required
+                      rows={11}
+                      value={emailBodyTemplate}
+                      onChange={(e) => setEmailBodyTemplate(e.target.value)}
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 font-mono text-xs leading-relaxed text-slate-900 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none"
+                    />
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  <div>
+                    <label
+                      htmlFor="settings-portfolio-subject"
+                      className="mb-1.5 block text-xs font-semibold text-slate-700"
+                    >
+                      Portfolio Allocation Email Subject
+                    </label>
+                    <input
+                      id="settings-portfolio-subject"
+                      type="text"
+                      required
+                      value={portfolioEmailSubjectTemplate}
+                      onChange={(e) =>
+                        setPortfolioEmailSubjectTemplate(e.target.value)
+                      }
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                      <label
+                        htmlFor="settings-portfolio-body"
+                        className="text-xs font-semibold text-slate-700"
+                      >
+                        Portfolio Allocation Email Body
+                      </label>
+                      <div className="flex flex-wrap gap-1">
+                        {PORTFOLIO_PLACEHOLDERS.map((token) => (
+                          <button
+                            key={token}
+                            type="button"
+                            onClick={() =>
+                              setPortfolioEmailBodyTemplate(
+                                (prev) =>
+                                  `${prev}${prev.endsWith("\n") || prev === "" ? "" : " "}${token}`
+                              )
+                            }
+                            className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-medium text-slate-700 hover:bg-slate-200"
+                          >
+                            {token}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <textarea
+                      id="settings-portfolio-body"
+                      required
+                      rows={11}
+                      value={portfolioEmailBodyTemplate}
+                      onChange={(e) =>
+                        setPortfolioEmailBodyTemplate(e.target.value)
+                      }
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 font-mono text-xs leading-relaxed text-slate-900 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none"
+                    />
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="flex justify-end pt-1">
@@ -440,7 +573,9 @@ EMAIL_FROM="CMRIT MUN Secretariat <mun@cmritonline.ac.in>"`}
           <div className="flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
             <div className="border-b border-slate-100 px-5 py-3.5">
               <p className="text-xs font-semibold tracking-wider text-slate-500 uppercase">
-                Live Formal Preview (Sample: DISEC)
+                {templateTab === "portfolio"
+                  ? "Live Preview — Portfolio Allocation (DISEC · France)"
+                  : "Live Preview — Payment Instructions (DISEC)"}
               </p>
               <p className="mt-1 truncate text-sm font-medium text-slate-900">
                 {preview.subject}

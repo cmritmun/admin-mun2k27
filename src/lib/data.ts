@@ -15,10 +15,13 @@ import {
   DEFAULT_EMAIL_BODY_TEMPLATE,
   DEFAULT_EMAIL_SUBJECT_TEMPLATE,
   DEFAULT_EVENT_NAME,
+  DEFAULT_PORTFOLIO_EMAIL_BODY_TEMPLATE,
+  DEFAULT_PORTFOLIO_EMAIL_SUBJECT_TEMPLATE,
   dispatchPaymentEmail,
   getEmailConfigStatus,
   loadInlineBannerAttachment,
   renderFormalPaymentEmail,
+  renderFormalPortfolioEmail,
   type InlineBannerAttachment,
 } from "./email";
 
@@ -56,6 +59,8 @@ export async function ensureSettings(): Promise<AppSettings> {
       ifscCode: DEFAULT_BANK_DETAILS.ifscCode,
       emailSubjectTemplate: DEFAULT_EMAIL_SUBJECT_TEMPLATE,
       emailBodyTemplate: DEFAULT_EMAIL_BODY_TEMPLATE,
+      portfolioEmailSubjectTemplate: DEFAULT_PORTFOLIO_EMAIL_SUBJECT_TEMPLATE,
+      portfolioEmailBodyTemplate: DEFAULT_PORTFOLIO_EMAIL_BODY_TEMPLATE,
     })
     .onConflictDoNothing()
     .returning();
@@ -228,6 +233,7 @@ export async function sendEmailForParticipant(
     .insert(emailLogs)
     .values({
       participantId: participant.id,
+      emailType: "payment",
       toEmail: participant.email,
       subject: storedRendered.subject,
       paymentLink: effectivePaymentLink,
@@ -274,6 +280,125 @@ export async function sendEmailForParticipant(
       paymentStatus: nextPaymentStatus,
       emailSentCount: sql`${participants.emailSentCount} + 1`,
       lastEmailSentAt: now,
+      updatedAt: now,
+    })
+    .where(eq(participants.id, participant.id))
+    .returning();
+
+  return {
+    ok: true as const,
+    participant: updatedParticipant,
+    log: logEntry,
+    delivery,
+  };
+}
+
+export async function sendPortfolioEmailForParticipant(participantId: string) {
+  const db = getDb();
+  const [participant] = await db
+    .select()
+    .from(participants)
+    .where(eq(participants.id, participantId))
+    .limit(1);
+
+  if (!participant) {
+    return { ok: false as const, status: 404, error: "Participant not found" };
+  }
+
+  if (participant.paymentStatus !== "paid") {
+    return {
+      ok: false as const,
+      status: 409,
+      error: "Mark payment as done before sending a portfolio allocation email.",
+    };
+  }
+
+  if (!participant.committee || !participant.portfolio) {
+    return {
+      ok: false as const,
+      status: 409,
+      error:
+        "Assign both a committee and a portfolio before sending the allocation email.",
+    };
+  }
+
+  const appSettings = await ensureSettings();
+  const vars = {
+    name: participant.name,
+    email: participant.email,
+    phone: participant.phone,
+    committee: participant.committee,
+    portfolio: participant.portfolio,
+    eventName: appSettings.eventName,
+  };
+
+  const storedRendered = renderFormalPortfolioEmail(
+    appSettings.portfolioEmailSubjectTemplate,
+    appSettings.portfolioEmailBodyTemplate,
+    vars,
+    { bannerSrc: appSettings.bannerUrl || DEFAULT_BANNER_URL }
+  );
+
+  let sendHtml = storedRendered.html;
+  let attachments: InlineBannerAttachment[] = [];
+
+  if (getEmailConfigStatus().mode === "smtp") {
+    const inlineBanner = await loadInlineBannerAttachment(
+      appSettings.bannerUrl || DEFAULT_BANNER_URL
+    );
+    if (inlineBanner) {
+      attachments = [inlineBanner.attachment];
+      sendHtml = renderFormalPortfolioEmail(
+        appSettings.portfolioEmailSubjectTemplate,
+        appSettings.portfolioEmailBodyTemplate,
+        vars,
+        { bannerSrc: `cid:${inlineBanner.contentId}` }
+      ).html;
+    }
+  }
+
+  const delivery = await dispatchPaymentEmail({
+    to: participant.email,
+    subject: storedRendered.subject,
+    html: sendHtml,
+    text: storedRendered.text,
+    attachments,
+  });
+
+  const now = new Date();
+
+  const [logEntry] = await db
+    .insert(emailLogs)
+    .values({
+      participantId: participant.id,
+      emailType: "portfolio",
+      toEmail: participant.email,
+      subject: storedRendered.subject,
+      paymentLink: "",
+      bodyHtml: storedRendered.html,
+      bodyText: storedRendered.text,
+      deliveryMode: delivery.deliveryMode,
+      status: delivery.status,
+      providerMessageId: delivery.providerMessageId,
+      errorMessage: delivery.errorMessage,
+      sentAt: now,
+    })
+    .returning();
+
+  if (delivery.status === "failed") {
+    return {
+      ok: false as const,
+      status: 502,
+      error: delivery.errorMessage || "Failed to send allocation email via SMTP",
+      log: logEntry,
+    };
+  }
+
+  const [updatedParticipant] = await db
+    .update(participants)
+    .set({
+      portfolioEmailSentCount: sql`${participants.portfolioEmailSentCount} + 1`,
+      lastPortfolioEmailSentAt: now,
       updatedAt: now,
     })
     .where(eq(participants.id, participant.id))
