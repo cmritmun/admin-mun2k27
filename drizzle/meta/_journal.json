@@ -29,6 +29,13 @@
       "when": 1798447623265,
       "tag": "0003_dark_skin",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798815229712,
+      "tag": "0004_easy_lethal_legion",
+      "breakpoints": true
     }
   ]
 }

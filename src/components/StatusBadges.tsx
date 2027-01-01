@@ -1,11 +1,56 @@
 import type {
+  DelegateType,
+  DelegationType,
   EmailLogStatus,
   PaymentStatus,
   PortfolioStatus,
 } from "@/lib/types";
 
+export function DelegateTypeBadge({
+  type,
+}: {
+  type: DelegateType | null | undefined;
+}) {
+  if (!type) return null;
+  const isInternal = type === "internal";
+  return (
+    <span
+      className={`inline-flex items-center whitespace-nowrap rounded px-1.5 py-0.5 text-[10px] font-semibold tracking-wide ring-1 ring-inset ${
+        isInternal
+          ? "bg-[#e7ebe2] text-[#28331f] ring-[#c3cbb8]"
+          : "bg-[#f8e7e6] text-[#5e1412] ring-[#dfb8b5]"
+      }`}
+    >
+      {isInternal ? "Internal" : "External"}
+    </span>
+  );
+}
+
+export function DelegationTypeBadge({
+  type,
+}: {
+  type: DelegationType | null | undefined;
+}) {
+  if (!type) return null;
+  const isGroup = type === "group";
+  return (
+    <span
+      className={`inline-flex items-center whitespace-nowrap rounded px-1.5 py-0.5 text-[10px] font-semibold tracking-wide ring-1 ring-inset ${
+        isGroup
+          ? "bg-[#fbeed8] text-[#5e1412] ring-[#dec49d]"
+          : "bg-slate-100 text-slate-700 ring-slate-200"
+      }`}
+    >
+      {isGroup ? "Group" : "Single"}
+    </span>
+  );
+}
+
 export function PaymentStatusBadge({ status }: { status: PaymentStatus }) {
-  const styles: Record<PaymentStatus, { label: string; className: string; dot: string }> = {
+  const styles: Record<
+    PaymentStatus,
+    { label: string; className: string; dot: string }
+  > = {
     draft: {
       label: "Draft",
       className: "bg-slate-100 text-slate-700 ring-slate-200",

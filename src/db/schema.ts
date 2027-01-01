@@ -12,6 +12,8 @@ export type PortfolioStatus = "none" | "pending" | "assigned";
 export type EmailDeliveryMode = "smtp" | "preview";
 export type EmailLogStatus = "sent" | "previewed" | "failed";
 export type EmailType = "payment" | "portfolio";
+export type DelegateType = "internal" | "external";
+export type DelegationType = "single" | "group";
 
 export const participants = pgTable(
   "participants",
@@ -20,6 +22,9 @@ export const participants = pgTable(
     name: text("name").notNull(),
     email: text("email").notNull(),
     phone: text("phone").notNull(),
+    delegateType: text("delegate_type").$type<DelegateType>(),
+    delegationType: text("delegation_type").$type<DelegationType>(),
+    feeAmount: integer("fee_amount"),
     paymentLink: text("payment_link").notNull(),
     paymentStatus: text("payment_status")
       .$type<PaymentStatus>()
@@ -54,6 +59,8 @@ export const participants = pgTable(
   (table) => [
     index("participants_payment_status_idx").on(table.paymentStatus),
     index("participants_portfolio_status_idx").on(table.portfolioStatus),
+    index("participants_delegate_type_idx").on(table.delegateType),
+    index("participants_delegation_type_idx").on(table.delegationType),
     index("participants_email_idx").on(table.email),
     index("participants_created_at_idx").on(table.createdAt),
   ]

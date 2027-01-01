@@ -1,4 +1,9 @@
 import { getCommitteeFullName } from "./committees";
+import {
+  formatDelegateTypeLabel,
+  formatDelegationTypeLabel,
+  formatInr,
+} from "./format";
 
 export const DEFAULT_EVENT_NAME = "CMRIT MUN Chapter II";
 export const DEFAULT_EVENT_MOTTO = "Verity. Voice. Vision.";
@@ -61,6 +66,9 @@ export interface EmailTemplateVars {
   email: string;
   phone: string;
   committee: string;
+  delegateType?: "internal" | "external" | null;
+  delegationType?: "single" | "group" | null;
+  feeAmount?: number | null;
   portfolio?: string;
   paymentLink: string;
   eventName: string;
@@ -75,6 +83,9 @@ export interface PortfolioEmailTemplateVars {
   email: string;
   phone: string;
   committee: string;
+  delegateType?: "internal" | "external" | null;
+  delegationType?: "single" | "group" | null;
+  feeAmount?: number | null;
   portfolio: string;
   eventName: string;
 }
@@ -163,6 +174,16 @@ function wrapLetterheadHtml(params: {
 </html>`;
 }
 
+function formatCategoryPair(
+  delegateType: "internal" | "external" | null | undefined,
+  delegationType: "single" | "group" | null | undefined
+): string {
+  const parts: string[] = [];
+  if (delegateType) parts.push(formatDelegateTypeLabel(delegateType));
+  if (delegationType) parts.push(formatDelegationTypeLabel(delegationType));
+  return parts.length > 0 ? parts.join(" · ") : "—";
+}
+
 function getResolvedVars(vars: EmailTemplateVars) {
   const committeeCode = vars.committee?.trim() || "TBD";
   const committeeFull = vars.committee?.trim()
@@ -175,6 +196,13 @@ function getResolvedVars(vars: EmailTemplateVars) {
     phone: vars.phone,
     committee: committeeCode,
     committeeFull,
+    delegateType: vars.delegateType
+      ? formatDelegateTypeLabel(vars.delegateType)
+      : "—",
+    delegationType: vars.delegationType
+      ? formatDelegationTypeLabel(vars.delegationType)
+      : "—",
+    feeAmount: formatInr(vars.feeAmount),
     portfolio: vars.portfolio?.trim() || "Pending Assignment",
     paymentLink: vars.paymentLink.trim(),
     eventName: vars.eventName.trim() || DEFAULT_EVENT_NAME,
@@ -192,6 +220,9 @@ type PlaceholderKey =
   | "phone"
   | "committee"
   | "committeeFull"
+  | "delegateType"
+  | "delegationType"
+  | "feeAmount"
   | "portfolio"
   | "paymentLink"
   | "eventName"
@@ -201,7 +232,7 @@ type PlaceholderKey =
   | "ifscCode";
 
 const PLACEHOLDER_REGEX =
-  /\{\{(name|email|phone|committee|committeeFull|portfolio|paymentLink|eventName|bankName|accountName|accountNumber|ifscCode)\}\}/g;
+  /\{\{(name|email|phone|committee|committeeFull|delegateType|delegationType|feeAmount|portfolio|paymentLink|eventName|bankName|accountName|accountNumber|ifscCode)\}\}/g;
 
 export function renderFormalPaymentEmail(
   subjectTemplate: string,
@@ -232,6 +263,15 @@ export function renderFormalPaymentEmail(
     (_, key: PlaceholderKey) => resolved[key]
   );
 
+  const categoryText = formatCategoryPair(
+    vars.delegateType,
+    vars.delegationType
+  );
+  const hasFee =
+    vars.feeAmount !== null &&
+    vars.feeAmount !== undefined &&
+    Number.isFinite(vars.feeAmount);
+
   const text = [
     `${resolved.eventName.toUpperCase()} — ${DEFAULT_EVENT_MOTTO}`,
     `${DEFAULT_EVENT_DATES} | Official Payment Instructions`,
@@ -244,8 +284,11 @@ export function renderFormalPaymentEmail(
     `• Email: ${resolved.email}`,
     `• Phone: ${resolved.phone}`,
     `• Committee: ${resolved.committeeFull} (${resolved.committee})`,
+    ...(categoryText !== "—" ? [`• Category: ${categoryText}`] : []),
+    ...(hasFee ? [`• Total Fee Payable at Once: ${resolved.feeAmount}`] : []),
     "",
     "Step 1 — Bank Transfer Details:",
+    ...(hasFee ? [`• Amount to Pay (at once): ${resolved.feeAmount}`] : []),
     `• Bank Name: ${resolved.bankName}`,
     `• Account Name: ${resolved.accountName}`,
     `• Account No.: ${resolved.accountNumber}`,
@@ -260,6 +303,8 @@ export function renderFormalPaymentEmail(
   const safePhone = escapeHtml(resolved.phone);
   const safeCommitteeCode = escapeHtml(resolved.committee);
   const safeCommitteeFull = escapeHtml(resolved.committeeFull);
+  const safeCategory = escapeHtml(categoryText);
+  const safeFeeAmount = escapeHtml(resolved.feeAmount);
   const safePaymentLink = escapeHtml(safeLinkHref);
   const safeBankName = escapeHtml(resolved.bankName);
   const safeAccountName = escapeHtml(resolved.accountName);
@@ -269,6 +314,21 @@ export function renderFormalPaymentEmail(
   const hasStandaloneLinkLine = bodyTemplate
     .split(/\r?\n/)
     .some((line) => line.trim() === "{{paymentLink}}");
+
+  const summaryCategoryRow =
+    categoryText !== "—"
+      ? `<tr>
+      <td style="padding:8px 16px;border-bottom:1px solid #efe2cb;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;font-weight:600;color:#4f5b44;">Delegation</td>
+      <td style="padding:8px 16px;border-bottom:1px solid #efe2cb;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;color:#28331f;font-weight:600;">${safeCategory}</td>
+    </tr>`
+      : "";
+
+  const bankAmountRow = hasFee
+    ? `<tr>
+      <td style="padding:11px 16px;border-bottom:1px solid #d9c3a0;background:#fbeed8;width:36%;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;font-weight:700;color:#28331f;">Amount Payable (at once)</td>
+      <td style="padding:11px 16px;border-bottom:1px solid #d9c3a0;background:#fbeed8;font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:18px;font-weight:700;color:#5e1412;">${safeFeeAmount}</td>
+    </tr>`
+    : "";
 
   const summaryTableHtml = `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:20px 0 16px;border:1px solid #dec9a6;border-radius:4px;border-collapse:separate;background:#fffaf0;">
     <tr>
@@ -287,6 +347,7 @@ export function renderFormalPaymentEmail(
         <span style="color:#3e4934;font-size:12px;">${safeCommitteeFull}</span>
       </td>
     </tr>
+    ${summaryCategoryRow}
     <tr>
       <td style="padding:8px 16px;border-bottom:1px solid #efe2cb;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;font-weight:600;color:#4f5b44;">Email Address</td>
       <td style="padding:8px 16px;border-bottom:1px solid #efe2cb;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;color:#28331f;">${safeEmail}</td>
@@ -303,6 +364,7 @@ export function renderFormalPaymentEmail(
         Step 1 &middot; Official Bank Transfer Details
       </td>
     </tr>
+    ${bankAmountRow}
     <tr>
       <td style="padding:9px 16px;border-bottom:1px solid #efe2cb;width:36%;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;font-weight:600;color:#4f5b44;">Bank Name</td>
       <td style="padding:9px 16px;border-bottom:1px solid #efe2cb;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;font-weight:700;color:#28331f;">${safeBankName}</td>
@@ -398,10 +460,16 @@ export function renderFormalPortfolioEmail(
     .replace(/[\r\n]+/g, " ")
     .trim();
 
+  const categoryText = formatCategoryPair(
+    vars.delegateType,
+    vars.delegationType
+  );
+
   const allocationText = [
     "Official Portfolio Allocation:",
     `• Delegate Name: ${resolved.name}`,
     `• Committee: ${resolved.committeeFull} (${resolved.committee})`,
+    ...(categoryText !== "—" ? [`• Delegation: ${categoryText}`] : []),
     `• Allotted Portfolio: ${resolved.portfolio}`,
     `• Email: ${resolved.email}`,
     `• Phone: ${resolved.phone}`,
@@ -430,6 +498,14 @@ export function renderFormalPortfolioEmail(
   const safeCommitteeFull = escapeHtml(resolved.committeeFull);
   const safePortfolio = escapeHtml(resolved.portfolio);
 
+  const allocationCategoryRow =
+    categoryText !== "—"
+      ? `<tr>
+      <td style="padding:9px 16px;border-bottom:1px solid #efe2cb;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;font-weight:600;color:#4f5b44;">Delegation</td>
+      <td style="padding:9px 16px;border-bottom:1px solid #efe2cb;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;color:#28331f;font-weight:600;">${escapeHtml(categoryText)}</td>
+    </tr>`
+      : "";
+
   const allocationCardHtml = `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:22px 0;border:1px solid #28331f;border-radius:4px;border-collapse:separate;background:#fffaf0;">
     <tr>
       <td colspan="2" style="padding:10px 16px;background:#28331f;border-bottom:3px solid #5e1412;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:11px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:#fbeed8;">
@@ -447,6 +523,7 @@ export function renderFormalPortfolioEmail(
         <span style="color:#3e4934;font-size:12px;">${safeCommitteeFull}</span>
       </td>
     </tr>
+    ${allocationCategoryRow}
     <tr>
       <td style="padding:12px 16px;border-bottom:1px solid #efe2cb;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;font-weight:600;color:#4f5b44;">Allotted Portfolio</td>
       <td style="padding:12px 16px;border-bottom:1px solid #efe2cb;font-family:Georgia,'Times New Roman',serif;font-size:18px;font-weight:700;color:#5e1412;">${safePortfolio}</td>
@@ -476,7 +553,7 @@ export function renderFormalPortfolioEmail(
 
       const lines = trimmed.split(/\r?\n/).map((line) =>
         escapeHtml(line).replace(
-          /\{\{(name|email|phone|committee|committeeFull|portfolio|paymentLink|eventName|bankName|accountName|accountNumber|ifscCode|allocationCard)\}\}/g,
+          /\{\{(name|email|phone|committee|committeeFull|delegateType|delegationType|feeAmount|portfolio|paymentLink|eventName|bankName|accountName|accountNumber|ifscCode|allocationCard)\}\}/g,
           (_, key: PlaceholderKey | "allocationCard") => {
             if (key === "allocationCard") {
               insertedCard = true;

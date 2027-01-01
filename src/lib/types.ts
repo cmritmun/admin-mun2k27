@@ -3,6 +3,8 @@ export type PortfolioStatus = "none" | "pending" | "assigned";
 export type EmailDeliveryMode = "smtp" | "preview";
 export type EmailLogStatus = "sent" | "previewed" | "failed";
 export type EmailType = "payment" | "portfolio";
+export type DelegateType = "internal" | "external";
+export type DelegationType = "single" | "group";
 
 export interface SettingsDTO {
   id: number;
@@ -25,6 +27,9 @@ export interface ParticipantDTO {
   name: string;
   email: string;
   phone: string;
+  delegateType: DelegateType | null;
+  delegationType: DelegationType | null;
+  feeAmount: number | null;
   paymentLink: string;
   paymentStatus: PaymentStatus;
   emailSentCount: number;

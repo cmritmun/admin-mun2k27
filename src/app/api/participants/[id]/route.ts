@@ -67,6 +67,12 @@ export async function PATCH(
     if (parsed.data.email !== undefined)
       patch.email = parsed.data.email.toLowerCase();
     if (parsed.data.phone !== undefined) patch.phone = parsed.data.phone;
+    if (parsed.data.delegateType !== undefined)
+      patch.delegateType = parsed.data.delegateType;
+    if (parsed.data.delegationType !== undefined)
+      patch.delegationType = parsed.data.delegationType;
+    if (parsed.data.feeAmount !== undefined)
+      patch.feeAmount = parsed.data.feeAmount;
     if (parsed.data.committee !== undefined)
       patch.committee = parsed.data.committee;
     if (parsed.data.paymentLink !== undefined)

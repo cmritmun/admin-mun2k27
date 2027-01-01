@@ -24,6 +24,9 @@ export async function POST(
     const result = await sendEmailForParticipant(id, {
       paymentLinkOverride: parsed.data.paymentLink,
       committeeOverride: parsed.data.committee,
+      delegateTypeOverride: parsed.data.delegateType,
+      delegationTypeOverride: parsed.data.delegationType,
+      feeAmountOverride: parsed.data.feeAmount,
       subjectOverride: parsed.data.subject,
     });
 

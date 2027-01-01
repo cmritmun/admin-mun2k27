@@ -7,6 +7,31 @@ export const committeeSchema = z.enum(COMMITTEES, {
   error: "Select a valid committee (DISEC, UNHRC, AIPPM, IP, or UNCSW)",
 });
 
+export const delegateTypeSchema = z.enum(["internal", "external"], {
+  error: "Select whether the delegate is Internal or External",
+});
+
+export const delegationTypeSchema = z.enum(["single", "group"], {
+  error: "Select Single Delegate or Group Delegation",
+});
+
+export const feeAmountSchema = z.preprocess(
+  (val) => {
+    if (typeof val === "string") {
+      const trimmed = val.trim();
+      return trimmed === "" ? NaN : Number(trimmed);
+    }
+    if (typeof val === "number") return val;
+    return NaN;
+  },
+  z
+    .number({ error: "Enter a valid fee amount" })
+    .finite("Enter a valid fee amount")
+    .int("Fee amount must be a whole number")
+    .min(0, "Fee amount cannot be negative")
+    .max(10_000_000, "Fee amount is too large")
+);
+
 export const httpUrlSchema = z
   .string()
   .trim()
@@ -56,6 +81,9 @@ export const createParticipantSchema = z.object({
     .min(7, "Enter a valid phone number")
     .max(30)
     .regex(/^[+0-9()\-\s.]+$/, "Phone number contains invalid characters"),
+  delegateType: delegateTypeSchema,
+  delegationType: delegationTypeSchema,
+  feeAmount: feeAmountSchema,
   committee: committeeSchema,
   paymentLink: httpUrlSchema,
   notes: z.string().trim().max(1000).optional().or(z.literal("")),
@@ -72,6 +100,9 @@ export const updateParticipantSchema = z.object({
     .max(30)
     .regex(/^[+0-9()\-\s.]+$/, "Phone number contains invalid characters")
     .optional(),
+  delegateType: delegateTypeSchema.optional(),
+  delegationType: delegationTypeSchema.optional(),
+  feeAmount: feeAmountSchema.optional(),
   committee: committeeSchema.optional(),
   paymentLink: httpUrlSchema.optional(),
   notes: z.string().trim().max(1000).nullable().optional(),
@@ -80,6 +111,9 @@ export const updateParticipantSchema = z.object({
 export const sendEmailSchema = z.object({
   paymentLink: httpUrlSchema.optional(),
   committee: committeeSchema.optional(),
+  delegateType: delegateTypeSchema.optional(),
+  delegationType: delegationTypeSchema.optional(),
+  feeAmount: feeAmountSchema.optional(),
   subject: z.string().trim().min(1).max(240).optional(),
 });
 

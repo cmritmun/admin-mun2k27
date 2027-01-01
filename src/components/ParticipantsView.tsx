@@ -17,13 +17,23 @@ import {
   Undo2,
 } from "lucide-react";
 import { COMMITTEES } from "@/lib/committees";
-import { formatShortDate, truncateUrl } from "@/lib/format";
-import type { ParticipantDTO, PaymentStatus } from "@/lib/types";
+import { formatInr, formatShortDate, truncateUrl } from "@/lib/format";
+import type {
+  DelegateType,
+  DelegationType,
+  ParticipantDTO,
+  PaymentStatus,
+} from "@/lib/types";
 import { useAppContext } from "./AppProvider";
 import { EmailHistoryModal } from "./EmailHistoryModal";
 import { ParticipantFormModal } from "./ParticipantFormModal";
 import { SendEmailModal } from "./SendEmailModal";
-import { PaymentStatusBadge, PortfolioStatusBadge } from "./StatusBadges";
+import {
+  DelegateTypeBadge,
+  DelegationTypeBadge,
+  PaymentStatusBadge,
+  PortfolioStatusBadge,
+} from "./StatusBadges";
 
 type FilterTab = "all" | PaymentStatus;
 
@@ -32,6 +42,17 @@ const FILTER_TABS: { value: FilterTab; label: string }[] = [
   { value: "draft", label: "Draft" },
   { value: "mail_sent", label: "Payment Sent" },
   { value: "paid", label: "Paid" },
+];
+
+const DELEGATION_SEGMENTS: {
+  origin: DelegateType;
+  delegation: DelegationType;
+  label: string;
+}[] = [
+  { origin: "internal", delegation: "single", label: "Internal · Single" },
+  { origin: "internal", delegation: "group", label: "Internal · Group" },
+  { origin: "external", delegation: "single", label: "External · Single" },
+  { origin: "external", delegation: "group", label: "External · Group" },
 ];
 
 export function ParticipantsView() {
@@ -50,6 +71,10 @@ export function ParticipantsView() {
 
   const [filter, setFilter] = useState<FilterTab>("all");
   const [committeeFilter, setCommitteeFilter] = useState<string>("all");
+  const [originFilter, setOriginFilter] = useState<"all" | DelegateType>("all");
+  const [delegationFilter, setDelegationFilter] = useState<
+    "all" | DelegationType
+  >("all");
   const [searchInput, setSearchInput] = useState("");
   const deferredSearch = useDeferredValue(searchInput);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -68,10 +93,50 @@ export function ParticipantsView() {
 
   const query = deferredSearch.trim().toLowerCase();
 
+  const { segmentCounts, feesCollected, feesPending } = useMemo(() => {
+    const counts: Record<string, { count: number; totalFee: number }> = {
+      "internal:single": { count: 0, totalFee: 0 },
+      "internal:group": { count: 0, totalFee: 0 },
+      "external:single": { count: 0, totalFee: 0 },
+      "external:group": { count: 0, totalFee: 0 },
+    };
+    let collected = 0;
+    let pending = 0;
+
+    for (const p of participants) {
+      const fee = p.feeAmount ?? 0;
+      if (p.paymentStatus === "paid") collected += fee;
+      else pending += fee;
+
+      if (p.delegateType && p.delegationType) {
+        const key = `${p.delegateType}:${p.delegationType}`;
+        if (counts[key]) {
+          counts[key].count += 1;
+          counts[key].totalFee += fee;
+        }
+      }
+    }
+
+    return {
+      segmentCounts: counts,
+      feesCollected: collected,
+      feesPending: pending,
+    };
+  }, [participants]);
+
   const filteredParticipants = useMemo(() => {
     return participants.filter((p) => {
       if (filter !== "all" && p.paymentStatus !== filter) return false;
       if (committeeFilter !== "all" && p.committee !== committeeFilter) {
+        return false;
+      }
+      if (originFilter !== "all" && p.delegateType !== originFilter) {
+        return false;
+      }
+      if (
+        delegationFilter !== "all" &&
+        p.delegationType !== delegationFilter
+      ) {
         return false;
       }
       if (!query) return true;
@@ -80,10 +145,27 @@ export function ParticipantsView() {
         p.email.toLowerCase().includes(query) ||
         p.phone.toLowerCase().includes(query) ||
         (p.committee?.toLowerCase().includes(query) ?? false) ||
-        (p.portfolio?.toLowerCase().includes(query) ?? false)
+        (p.portfolio?.toLowerCase().includes(query) ?? false) ||
+        (p.delegateType?.toLowerCase().includes(query) ?? false) ||
+        (p.delegationType?.toLowerCase().includes(query) ?? false) ||
+        (p.notes?.toLowerCase().includes(query) ?? false)
       );
     });
-  }, [participants, filter, committeeFilter, query]);
+  }, [
+    participants,
+    filter,
+    committeeFilter,
+    originFilter,
+    delegationFilter,
+    query,
+  ]);
+
+  const hasActiveFilters =
+    query.length > 0 ||
+    filter !== "all" ||
+    committeeFilter !== "all" ||
+    originFilter !== "all" ||
+    delegationFilter !== "all";
 
   async function handleMarkPaid(participant: ParticipantDTO) {
     const snapshot = participants;
@@ -209,18 +291,30 @@ export function ParticipantsView() {
     }
   }
 
+  function handleSegmentClick(
+    origin: DelegateType,
+    delegation: DelegationType
+  ) {
+    if (originFilter === origin && delegationFilter === delegation) {
+      setOriginFilter("all");
+      setDelegationFilter("all");
+      return;
+    }
+    setOriginFilter(origin);
+    setDelegationFilter(delegation);
+  }
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+          <h1 className="text-2xl font-semibold tracking-tight text-[#28331f]">
             Participants &amp; Payments
           </h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Add participants, email bank transfer instructions &amp; the
-            confirmation form link, and mark verified payments to queue them for
-            portfolio assignment.
+          <p className="mt-1 text-sm text-[#4f5b44]">
+            Track Internal/External &amp; Single/Group delegations, email bank
+            details with the exact fee payable at once, and confirm payments.
           </p>
         </div>
         <button
@@ -270,106 +364,196 @@ export function ParticipantsView() {
         <button
           type="button"
           onClick={() => setFilter("all")}
-          className="rounded-xl border border-slate-200 bg-white p-4 text-left shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition-colors hover:border-slate-300"
+          className="rounded-xl border border-[#e4d4b7] bg-white p-4 text-left shadow-[0_1px_2px_rgba(40,51,31,0.04)] transition-colors hover:border-[#28331f]/40"
         >
-          <p className="text-xs font-medium text-slate-500">Total Added</p>
-          <p className="mt-1.5 text-2xl font-semibold text-slate-900 tabular-nums">
+          <p className="text-xs font-medium text-[#546049]">Total Entries</p>
+          <p className="mt-1.5 text-2xl font-semibold text-[#28331f] tabular-nums">
             {stats.total}
           </p>
-          <p className="mt-0.5 text-xs text-slate-400 tabular-nums">
-            {stats.draft} draft
+          <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
+            {stats.draft} draft · {formatInr(feesCollected + feesPending)} total
           </p>
         </button>
 
         <button
           type="button"
           onClick={() => setFilter("mail_sent")}
-          className="rounded-xl border border-slate-200 bg-white p-4 text-left shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition-colors hover:border-sky-300"
+          className="rounded-xl border border-[#e4d4b7] bg-white p-4 text-left shadow-[0_1px_2px_rgba(40,51,31,0.04)] transition-colors hover:border-sky-300"
         >
-          <p className="text-xs font-medium text-slate-500">
+          <p className="text-xs font-medium text-[#546049]">
             Awaiting Payment
           </p>
           <p className="mt-1.5 text-2xl font-semibold text-sky-700 tabular-nums">
             {stats.mailSent}
           </p>
-          <p className="mt-0.5 text-xs text-slate-400">Payment link sent</p>
+          <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
+            {formatInr(feesPending)} pending
+          </p>
         </button>
 
         <Link
           href="/portfolios"
-          className="rounded-xl border border-amber-200 bg-amber-50/40 p-4 text-left shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition-colors hover:border-amber-300"
+          className="rounded-xl border border-[#dec49d] bg-[#fbeed8]/70 p-4 text-left shadow-[0_1px_2px_rgba(40,51,31,0.04)] transition-colors hover:border-[#5e1412]/50"
         >
-          <p className="text-xs font-medium text-amber-800">
+          <p className="text-xs font-medium text-[#5e1412]">
             Pending Portfolio
           </p>
-          <p className="mt-1.5 text-2xl font-semibold text-amber-900 tabular-nums">
+          <p className="mt-1.5 text-2xl font-semibold text-[#5e1412] tabular-nums">
             {stats.portfolioPending}
           </p>
-          <p className="mt-0.5 flex items-center gap-1 text-xs font-medium text-amber-700">
+          <p className="mt-0.5 flex items-center gap-1 text-xs font-medium text-[#5e1412]/90">
             Assign queue <ArrowRight className="h-3 w-3" />
           </p>
         </Link>
 
         <Link
           href="/portfolios?tab=assigned"
-          className="rounded-xl border border-slate-200 bg-white p-4 text-left shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition-colors hover:border-indigo-300"
+          className="rounded-xl border border-[#e4d4b7] bg-white p-4 text-left shadow-[0_1px_2px_rgba(40,51,31,0.04)] transition-colors hover:border-emerald-300"
         >
-          <p className="text-xs font-medium text-slate-500">
+          <p className="text-xs font-medium text-[#546049]">
             Portfolios Assigned
           </p>
-          <p className="mt-1.5 text-2xl font-semibold text-indigo-700 tabular-nums">
+          <p className="mt-1.5 text-2xl font-semibold text-emerald-700 tabular-nums">
             {stats.portfolioAssigned}
           </p>
-          <p className="mt-0.5 text-xs text-slate-400 tabular-nums">
-            {stats.paid} total paid
+          <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
+            {formatInr(feesCollected)} collected
           </p>
         </Link>
       </div>
 
-      {/* Filters & Search */}
-      <div className="rounded-2xl border border-slate-200 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
-        <div className="flex flex-col gap-3 border-b border-slate-100 p-4 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex flex-wrap gap-1.5">
-            {FILTER_TABS.map((tab) => {
-              const active = filter === tab.value;
-              const count =
-                tab.value === "all"
-                  ? stats.total
-                  : tab.value === "draft"
-                    ? stats.draft
-                    : tab.value === "mail_sent"
-                      ? stats.mailSent
-                      : stats.paid;
-              return (
-                <button
-                  key={tab.value}
-                  type="button"
-                  onClick={() => setFilter(tab.value)}
-                  className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
-                    active
-                      ? "bg-[#28331f] text-[#fbeed8]"
-                      : "bg-[#fbeed8]/70 text-[#28331f] hover:bg-[#fbeed8]"
+      {/* Delegation Separation Strip (click to filter) */}
+      <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+        {DELEGATION_SEGMENTS.map(({ origin, delegation, label }) => {
+          const active =
+            originFilter === origin && delegationFilter === delegation;
+          const bucket = segmentCounts[`${origin}:${delegation}`];
+          return (
+            <button
+              key={`${origin}:${delegation}`}
+              type="button"
+              onClick={() => handleSegmentClick(origin, delegation)}
+              className={`flex items-center justify-between rounded-xl border px-3.5 py-2.5 text-left transition-colors ${
+                active
+                  ? origin === "internal"
+                    ? "border-[#28331f] bg-[#28331f] text-[#fbeed8]"
+                    : "border-[#5e1412] bg-[#5e1412] text-[#fbeed8]"
+                  : "border-[#e4d4b7] bg-[#fffcf6] text-[#28331f] hover:border-[#28331f]/40 hover:bg-[#fbeed8]/60"
+              }`}
+            >
+              <div className="min-w-0">
+                <p
+                  className={`truncate text-[11px] font-semibold tracking-wide uppercase ${
+                    active ? "text-[#fbeed8]/85" : "text-[#546049]"
                   }`}
                 >
-                  {tab.label}
-                  <span
-                    className={`tabular-nums ${
-                      active ? "text-slate-300" : "text-slate-400"
+                  {label}
+                </p>
+                <p
+                  className={`mt-0.5 font-mono text-xs tabular-nums ${
+                    active ? "text-[#fbeed8]/90" : "text-slate-500"
+                  }`}
+                >
+                  {formatInr(bucket.totalFee)}
+                </p>
+              </div>
+              <span
+                className={`ml-2 shrink-0 rounded-full px-2 py-0.5 text-sm font-bold tabular-nums ${
+                  active
+                    ? "bg-[#fbeed8] text-[#28331f]"
+                    : "bg-[#fbeed8] text-[#5e1412]"
+                }`}
+              >
+                {bucket.count}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Filters & Search */}
+      <div className="rounded-2xl border border-[#e4d4b7] bg-white shadow-[0_1px_3px_rgba(40,51,31,0.04)]">
+        <div className="flex flex-col gap-3 border-b border-slate-100 p-4">
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex flex-wrap gap-1.5">
+              {FILTER_TABS.map((tab) => {
+                const active = filter === tab.value;
+                const count =
+                  tab.value === "all"
+                    ? stats.total
+                    : tab.value === "draft"
+                      ? stats.draft
+                      : tab.value === "mail_sent"
+                        ? stats.mailSent
+                        : stats.paid;
+                return (
+                  <button
+                    key={tab.value}
+                    type="button"
+                    onClick={() => setFilter(tab.value)}
+                    className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+                      active
+                        ? "bg-[#28331f] text-[#fbeed8]"
+                        : "bg-[#fbeed8]/70 text-[#28331f] hover:bg-[#fbeed8]"
                     }`}
                   >
-                    {count}
-                  </span>
-                </button>
-              );
-            })}
+                    {tab.label}
+                    <span
+                      className={`tabular-nums ${
+                        active ? "text-[#fbeed8]/70" : "text-[#546049]"
+                      }`}
+                    >
+                      {count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="relative w-full lg:w-60 lg:shrink-0">
+              <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                type="search"
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                placeholder="Search delegates…"
+                className="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pr-3 pl-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#28331f] focus:bg-white focus:ring-2 focus:ring-[#28331f]/20 focus:outline-none"
+              />
+            </div>
           </div>
 
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center lg:shrink-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              aria-label="Filter by delegate origin"
+              value={originFilter}
+              onChange={(e) =>
+                setOriginFilter(e.target.value as "all" | DelegateType)
+              }
+              className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 focus:border-[#28331f] focus:bg-white focus:ring-2 focus:ring-[#28331f]/20 focus:outline-none"
+            >
+              <option value="all">All Origins (Internal &amp; External)</option>
+              <option value="internal">Internal Only</option>
+              <option value="external">External Only</option>
+            </select>
+
+            <select
+              aria-label="Filter by delegation type"
+              value={delegationFilter}
+              onChange={(e) =>
+                setDelegationFilter(e.target.value as "all" | DelegationType)
+              }
+              className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 focus:border-[#28331f] focus:bg-white focus:ring-2 focus:ring-[#28331f]/20 focus:outline-none"
+            >
+              <option value="all">All Delegations (Single &amp; Group)</option>
+              <option value="single">Single Delegate</option>
+              <option value="group">Group Delegation</option>
+            </select>
+
             <select
               aria-label="Filter by committee"
               value={committeeFilter}
               onChange={(e) => setCommitteeFilter(e.target.value)}
-              className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 focus:border-blue-600 focus:bg-white focus:ring-2 focus:ring-blue-600/20 focus:outline-none"
+              className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 focus:border-[#28331f] focus:bg-white focus:ring-2 focus:ring-[#28331f]/20 focus:outline-none"
             >
               <option value="all">All Committees</option>
               {COMMITTEES.map((code) => (
@@ -379,16 +563,21 @@ export function ParticipantsView() {
               ))}
             </select>
 
-            <div className="relative w-full sm:w-56">
-              <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <input
-                type="search"
-                value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)}
-                placeholder="Search delegates…"
-                className="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pr-3 pl-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:bg-white focus:ring-2 focus:ring-blue-600/20 focus:outline-none"
-              />
-            </div>
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={() => {
+                  setFilter("all");
+                  setOriginFilter("all");
+                  setDelegationFilter("all");
+                  setCommitteeFilter("all");
+                  setSearchInput("");
+                }}
+                className="text-xs font-semibold text-[#5e1412] hover:underline"
+              >
+                Clear filters
+              </button>
+            )}
           </div>
         </div>
 
@@ -406,16 +595,16 @@ export function ParticipantsView() {
           ) : filteredParticipants.length === 0 ? (
             <div className="px-6 py-16 text-center">
               <p className="text-sm font-medium text-slate-900">
-                {query || filter !== "all" || committeeFilter !== "all"
+                {hasActiveFilters
                   ? "No participants match your filter."
                   : "No participants added yet."}
               </p>
               <p className="mt-1 text-sm text-slate-500">
-                {query || filter !== "all" || committeeFilter !== "all"
-                  ? "Try clearing the search or switching tabs."
-                  : "Add your first participant to send them bank details and the confirmation form link."}
+                {hasActiveFilters
+                  ? "Try clearing filters or switching tabs."
+                  : "Add your first participant to send them bank details, exact fee payable, and the confirmation form link."}
               </p>
-              {!query && filter === "all" && committeeFilter === "all" && (
+              {!hasActiveFilters && (
                 <button
                   type="button"
                   onClick={() =>
@@ -425,7 +614,7 @@ export function ParticipantsView() {
                       participant: null,
                     })
                   }
-                  className="mt-4 inline-flex items-center gap-2 rounded-lg bg-blue-700 px-4 py-2 text-sm font-medium text-white hover:bg-blue-800"
+                  className="mt-4 inline-flex items-center gap-2 rounded-lg bg-[#5e1412] px-4 py-2 text-sm font-medium text-[#fbeed8] hover:bg-[#490f0d]"
                 >
                   <Plus className="h-4 w-4" />
                   Add First Participant
@@ -433,12 +622,12 @@ export function ParticipantsView() {
               )}
             </div>
           ) : (
-            <table className="w-full min-w-[680px] border-collapse text-left text-sm">
+            <table className="w-full min-w-[700px] border-collapse text-left text-sm">
               <thead>
-                <tr className="border-b border-slate-100 bg-slate-50/70 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
-                  <th className="px-4 py-3">Participant</th>
+                <tr className="border-b border-slate-100 bg-[#fbeed8]/40 text-[11px] font-semibold tracking-wider text-[#546049] uppercase">
+                  <th className="px-4 py-3">Participant &amp; Category</th>
                   <th className="px-3 py-3">Contact &amp; Confirmation Form</th>
-                  <th className="px-3 py-3 whitespace-nowrap">Payment</th>
+                  <th className="px-3 py-3 whitespace-nowrap">Fee &amp; Payment</th>
                   <th className="px-3 py-3 whitespace-nowrap">Portfolio</th>
                   <th className="px-4 py-3 text-right whitespace-nowrap">
                     Actions
@@ -451,17 +640,21 @@ export function ParticipantsView() {
                   return (
                     <tr
                       key={p.id}
-                      className="align-top transition-colors hover:bg-slate-50/60"
+                      className="align-top transition-colors hover:bg-[#fbeed8]/25"
                     >
                       <td className="px-4 py-3.5">
-                        <p className="font-medium text-slate-900">{p.name}</p>
-                        {p.committee && (
-                          <span className="mt-1 inline-flex items-center rounded bg-[#28331f] px-1.5 py-0.5 text-[10px] font-semibold tracking-wider text-[#fbeed8]">
-                            {p.committee}
-                          </span>
-                        )}
+                        <p className="font-medium text-[#28331f]">{p.name}</p>
+                        <div className="mt-1 flex flex-wrap items-center gap-1">
+                          {p.committee && (
+                            <span className="inline-flex items-center rounded bg-[#28331f] px-1.5 py-0.5 text-[10px] font-semibold tracking-wider text-[#fbeed8]">
+                              {p.committee}
+                            </span>
+                          )}
+                          <DelegateTypeBadge type={p.delegateType} />
+                          <DelegationTypeBadge type={p.delegationType} />
+                        </div>
                         {p.notes && (
-                          <p className="mt-1 max-w-[180px] truncate text-xs text-slate-500">
+                          <p className="mt-1 max-w-[200px] truncate text-xs text-slate-500">
                             {p.notes}
                           </p>
                         )}
@@ -477,7 +670,7 @@ export function ParticipantsView() {
                             href={p.paymentLink}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex max-w-[190px] items-center gap-1 truncate text-xs font-medium text-blue-700 hover:underline"
+                            className="inline-flex max-w-[190px] items-center gap-1 truncate text-xs font-medium text-[#5e1412] hover:underline"
                             title={p.paymentLink}
                           >
                             <span className="truncate">
@@ -501,6 +694,9 @@ export function ParticipantsView() {
                       </td>
 
                       <td className="px-3 py-3.5">
+                        <p className="mb-1 font-mono text-sm font-bold text-[#5e1412] tabular-nums">
+                          {formatInr(p.feeAmount)}
+                        </p>
                         <PaymentStatusBadge status={p.paymentStatus} />
                         <p className="mt-1 whitespace-nowrap text-[11px] text-slate-400 tabular-nums">
                           {p.paymentStatus === "paid" && p.paidAt
@@ -520,7 +716,7 @@ export function ParticipantsView() {
                         {p.portfolioStatus === "pending" && (
                           <Link
                             href="/portfolios"
-                            className="mt-1 block whitespace-nowrap text-[11px] font-semibold text-amber-700 hover:underline"
+                            className="mt-1 block whitespace-nowrap text-[11px] font-semibold text-[#5e1412] hover:underline"
                           >
                             Assign now →
                           </Link>
@@ -552,7 +748,7 @@ export function ParticipantsView() {
                                 <button
                                   type="button"
                                   onClick={() => setSendModalParticipant(p)}
-                                  className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-blue-700 px-2.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-blue-800"
+                                  className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-[#5e1412] px-2.5 py-1.5 text-xs font-medium text-[#fbeed8] transition-colors hover:bg-[#490f0d]"
                                 >
                                   <Send className="h-3.5 w-3.5" />
                                   Send Mail

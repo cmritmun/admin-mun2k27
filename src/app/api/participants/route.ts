@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/db";
 import {
   participants,
+  type DelegateType,
+  type DelegationType,
   type PaymentStatus,
   type PortfolioStatus,
 } from "@/db/schema";
@@ -25,12 +27,16 @@ const VALID_PORTFOLIO_STATUSES = new Set<PortfolioStatus>([
   "pending",
   "assigned",
 ]);
+const VALID_DELEGATE_TYPES = new Set<DelegateType>(["internal", "external"]);
+const VALID_DELEGATION_TYPES = new Set<DelegationType>(["single", "group"]);
 
 export async function GET(request: NextRequest) {
   const { searchParams } = request.nextUrl;
   const statusParam = searchParams.get("status");
   const portfolioParam = searchParams.get("portfolioStatus");
   const committeeParam = searchParams.get("committee");
+  const delegateTypeParam = searchParams.get("delegateType");
+  const delegationTypeParam = searchParams.get("delegationType");
   const q = searchParams.get("q") ?? undefined;
 
   const status =
@@ -46,9 +52,25 @@ export async function GET(request: NextRequest) {
     committeeParam && isCommitteeCode(committeeParam)
       ? committeeParam
       : undefined;
+  const delegateType =
+    delegateTypeParam &&
+    VALID_DELEGATE_TYPES.has(delegateTypeParam as DelegateType)
+      ? (delegateTypeParam as DelegateType)
+      : undefined;
+  const delegationType =
+    delegationTypeParam &&
+    VALID_DELEGATION_TYPES.has(delegationTypeParam as DelegationType)
+      ? (delegationTypeParam as DelegationType)
+      : undefined;
 
   try {
-    const isUnfiltered = !status && !portfolioStatus && !committee && !q?.trim();
+    const isUnfiltered =
+      !status &&
+      !portfolioStatus &&
+      !committee &&
+      !delegateType &&
+      !delegationType &&
+      !q?.trim();
     if (isUnfiltered) {
       const rows = await listParticipants();
       return NextResponse.json({
@@ -59,7 +81,14 @@ export async function GET(request: NextRequest) {
     }
 
     const [rows, stats] = await Promise.all([
-      listParticipants({ status, portfolioStatus, committee, q }),
+      listParticipants({
+        status,
+        portfolioStatus,
+        committee,
+        delegateType,
+        delegationType,
+        q,
+      }),
       getDashboardStats(),
     ]);
 
@@ -94,6 +123,9 @@ export async function POST(request: Request) {
       name,
       email,
       phone,
+      delegateType,
+      delegationType,
+      feeAmount,
       committee,
       paymentLink,
       notes,
@@ -106,6 +138,9 @@ export async function POST(request: Request) {
         name,
         email: email.toLowerCase(),
         phone,
+        delegateType,
+        delegationType,
+        feeAmount,
         committee,
         paymentLink,
         notes: notes?.trim() ? notes.trim() : null,

@@ -4,7 +4,13 @@ import { useState } from "react";
 import { Mail, Save, Send } from "lucide-react";
 import { COMMITTEES, COMMITTEE_FULL_NAMES } from "@/lib/committees";
 import { Modal } from "./Modal";
-import type { EmailConfigDTO, ParticipantDTO, StatsDTO } from "@/lib/types";
+import type {
+  DelegateType,
+  DelegationType,
+  EmailConfigDTO,
+  ParticipantDTO,
+  StatsDTO,
+} from "@/lib/types";
 
 interface ParticipantFormSuccessPayload {
   participant: ParticipantDTO;
@@ -42,6 +48,22 @@ function ParticipantFormBody({
   const [phone, setPhone] = useState(
     mode === "edit" && participant ? participant.phone : ""
   );
+  const [delegateType, setDelegateType] = useState<DelegateType | "">(
+    mode === "edit" && participant ? (participant.delegateType ?? "") : "internal"
+  );
+  const [delegationType, setDelegationType] = useState<DelegationType | "">(
+    mode === "edit" && participant
+      ? (participant.delegationType ?? "")
+      : "single"
+  );
+  const [feeAmount, setFeeAmount] = useState<string>(
+    mode === "edit" &&
+      participant &&
+      participant.feeAmount !== null &&
+      participant.feeAmount !== undefined
+      ? String(participant.feeAmount)
+      : ""
+  );
   const [committee, setCommittee] = useState(
     mode === "edit" && participant ? (participant.committee ?? "") : ""
   );
@@ -60,8 +82,21 @@ function ParticipantFormBody({
 
   async function handleSubmit(sendImmediately: boolean) {
     setError(null);
+    if (!delegateType) {
+      setError("Select Internal or External.");
+      return;
+    }
+    if (!delegationType) {
+      setError("Select Single Delegate or Group Delegation.");
+      return;
+    }
     if (!committee) {
       setError("Please select a committee.");
+      return;
+    }
+    const parsedFee = feeAmount.trim() === "" ? NaN : Number(feeAmount);
+    if (!Number.isInteger(parsedFee) || parsedFee < 0) {
+      setError("Enter a valid whole-number fee amount in ₹.");
       return;
     }
 
@@ -78,11 +113,24 @@ function ParticipantFormBody({
 
       const payload =
         mode === "edit"
-          ? { name, email, phone, committee, paymentLink, notes: notes || null }
+          ? {
+              name,
+              email,
+              phone,
+              delegateType,
+              delegationType,
+              feeAmount: parsedFee,
+              committee,
+              paymentLink,
+              notes: notes || null,
+            }
           : {
               name,
               email,
               phone,
+              delegateType,
+              delegationType,
+              feeAmount: parsedFee,
               committee,
               paymentLink,
               notes,
@@ -136,7 +184,7 @@ function ParticipantFormBody({
           htmlFor="participant-name"
           className="mb-1.5 block text-xs font-semibold text-slate-700"
         >
-          Full Name <span className="text-red-500">*</span>
+          Full Name / Delegation Lead <span className="text-red-500">*</span>
         </label>
         <input
           id="participant-name"
@@ -145,7 +193,7 @@ function ParticipantFormBody({
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder="e.g., Aarav Sharma"
-          className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none"
+          className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#28331f] focus:ring-2 focus:ring-[#28331f]/20 focus:outline-none"
         />
       </div>
 
@@ -164,7 +212,7 @@ function ParticipantFormBody({
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="aarav@example.com"
-            className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none"
+            className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#28331f] focus:ring-2 focus:ring-[#28331f]/20 focus:outline-none"
           />
         </div>
 
@@ -182,35 +230,115 @@ function ParticipantFormBody({
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
             placeholder="+91 98765 43210"
-            className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none"
+            className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#28331f] focus:ring-2 focus:ring-[#28331f]/20 focus:outline-none"
           />
         </div>
       </div>
 
-      <div>
-        <label
-          htmlFor="participant-committee"
-          className="mb-1.5 block text-xs font-semibold text-slate-700"
-        >
-          Committee <span className="text-red-500">*</span>
-        </label>
-        <select
-          id="participant-committee"
-          required
-          value={committee}
-          onChange={(e) => setCommittee(e.target.value)}
-          className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none"
-        >
-          <option value="">Select committee…</option>
-          {COMMITTEES.map((code) => (
-            <option key={code} value={code}>
-              {code} — {COMMITTEE_FULL_NAMES[code]}
-            </option>
-          ))}
-        </select>
-        <p className="mt-1 text-xs text-slate-500">
-          Included in the initial email alongside bank transfer details.
-        </p>
+      {/* Category & Delegation Type */}
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <span className="mb-1.5 block text-xs font-semibold text-slate-700">
+            Delegate Origin <span className="text-red-500">*</span>
+          </span>
+          <div className="grid grid-cols-2 gap-1.5 rounded-lg bg-[#fbeed8]/70 p-1 ring-1 ring-[#e4d4b7]">
+            {(["internal", "external"] as const).map((option) => {
+              const active = delegateType === option;
+              return (
+                <button
+                  key={option}
+                  type="button"
+                  onClick={() => setDelegateType(option)}
+                  className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    active
+                      ? option === "internal"
+                        ? "bg-[#28331f] text-[#fbeed8] shadow-sm"
+                        : "bg-[#5e1412] text-[#fbeed8] shadow-sm"
+                      : "text-[#28331f]/80 hover:bg-[#fbeed8]"
+                  }`}
+                >
+                  {option === "internal" ? "Internal" : "External"}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div>
+          <span className="mb-1.5 block text-xs font-semibold text-slate-700">
+            Delegation Type <span className="text-red-500">*</span>
+          </span>
+          <div className="grid grid-cols-2 gap-1.5 rounded-lg bg-[#fbeed8]/70 p-1 ring-1 ring-[#e4d4b7]">
+            {(["single", "group"] as const).map((option) => {
+              const active = delegationType === option;
+              return (
+                <button
+                  key={option}
+                  type="button"
+                  onClick={() => setDelegationType(option)}
+                  className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    active
+                      ? "bg-[#28331f] text-[#fbeed8] shadow-sm"
+                      : "text-[#28331f]/80 hover:bg-[#fbeed8]"
+                  }`}
+                >
+                  {option === "single" ? "Single Delegate" : "Group Delegation"}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-[1fr_180px]">
+        <div>
+          <label
+            htmlFor="participant-committee"
+            className="mb-1.5 block text-xs font-semibold text-slate-700"
+          >
+            Committee <span className="text-red-500">*</span>
+          </label>
+          <select
+            id="participant-committee"
+            required
+            value={committee}
+            onChange={(e) => setCommittee(e.target.value)}
+            className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-[#28331f] focus:ring-2 focus:ring-[#28331f]/20 focus:outline-none"
+          >
+            <option value="">Select committee…</option>
+            {COMMITTEES.map((code) => (
+              <option key={code} value={code}>
+                {code} — {COMMITTEE_FULL_NAMES[code]}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label
+            htmlFor="participant-fee"
+            className="mb-1.5 block text-xs font-semibold text-slate-700"
+          >
+            Fee Payable (₹) <span className="text-red-500">*</span>
+          </label>
+          <div className="relative">
+            <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-sm font-semibold text-[#5e1412]">
+              ₹
+            </span>
+            <input
+              id="participant-fee"
+              type="number"
+              inputMode="numeric"
+              min={0}
+              step={1}
+              required
+              value={feeAmount}
+              onChange={(e) => setFeeAmount(e.target.value)}
+              placeholder={delegationType === "group" ? "e.g., 4500" : "e.g., 1500"}
+              className="w-full rounded-lg border border-slate-300 bg-white py-2 pr-3 pl-7 font-mono text-sm font-semibold text-[#28331f] placeholder:font-sans placeholder:font-normal placeholder:text-slate-400 focus:border-[#5e1412] focus:ring-2 focus:ring-[#5e1412]/20 focus:outline-none"
+            />
+          </div>
+        </div>
       </div>
 
       <div>
@@ -227,11 +355,11 @@ function ParticipantFormBody({
           value={paymentLink}
           onChange={(e) => setPaymentLink(e.target.value)}
           placeholder="https://forms.gle/dBmouCByCr2F6nbo8"
-          className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none"
+          className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#28331f] focus:ring-2 focus:ring-[#28331f]/20 focus:outline-none"
         />
         <p className="mt-1 text-xs text-slate-500">
-          Bank transfer details from Settings are automatically attached inside
-          the email only.
+          Bank transfer details and the exact fee amount (₹) are included
+          automatically in the payment instructions email.
         </p>
       </div>
 
@@ -247,8 +375,12 @@ function ParticipantFormBody({
           rows={2}
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
-          placeholder="Institution, delegation type, referral, etc."
-          className="w-full resize-none rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none"
+          placeholder={
+            delegationType === "group"
+              ? "Institution name, group size, member names, etc."
+              : "Institution, department/branch, referral, etc."
+          }
+          className="w-full resize-none rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#28331f] focus:ring-2 focus:ring-[#28331f]/20 focus:outline-none"
         />
       </div>
 
@@ -327,9 +459,10 @@ export function ParticipantFormModal({
       title={mode === "edit" ? "Edit Participant" : "Add Participant"}
       description={
         mode === "edit"
-          ? "Update participant contact details, committee, or payment link."
-          : "Enter delegate details, assign their committee, and share their payment link."
+          ? "Update participant details, delegation type, fee amount, or committee."
+          : "Enter delegate details, category, fee payable at once, and committee."
       }
+      maxWidthClass="max-w-xl"
     >
       {open && (
         <ParticipantFormBody

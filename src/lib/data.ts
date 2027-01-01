@@ -5,6 +5,8 @@ import {
   participants,
   settings,
   type AppSettings,
+  type DelegateType,
+  type DelegationType,
   type Participant,
   type PaymentStatus,
   type PortfolioStatus,
@@ -161,6 +163,8 @@ export async function listParticipants(filters?: {
   status?: PaymentStatus;
   portfolioStatus?: PortfolioStatus;
   committee?: string;
+  delegateType?: DelegateType;
+  delegationType?: DelegationType;
   q?: string;
 }) {
   const db = getDb();
@@ -176,6 +180,14 @@ export async function listParticipants(filters?: {
 
   if (filters?.committee) {
     conditions.push(eq(participants.committee, filters.committee));
+  }
+
+  if (filters?.delegateType) {
+    conditions.push(eq(participants.delegateType, filters.delegateType));
+  }
+
+  if (filters?.delegationType) {
+    conditions.push(eq(participants.delegationType, filters.delegationType));
   }
 
   const query = filters?.q?.trim();
@@ -206,6 +218,9 @@ export async function sendEmailForParticipant(
     participant?: Participant;
     paymentLinkOverride?: string;
     committeeOverride?: string;
+    delegateTypeOverride?: DelegateType;
+    delegationTypeOverride?: DelegationType;
+    feeAmountOverride?: number;
     subjectOverride?: string;
   }
 ) {
@@ -231,12 +246,23 @@ export async function sendEmailForParticipant(
     options?.paymentLinkOverride?.trim() || participant.paymentLink;
   const effectiveCommittee =
     options?.committeeOverride?.trim() || participant.committee || "";
+  const effectiveDelegateType =
+    options?.delegateTypeOverride ?? participant.delegateType;
+  const effectiveDelegationType =
+    options?.delegationTypeOverride ?? participant.delegationType;
+  const effectiveFeeAmount =
+    options?.feeAmountOverride !== undefined
+      ? options.feeAmountOverride
+      : participant.feeAmount;
 
   const vars = {
     name: participant.name,
     email: participant.email,
     phone: participant.phone,
     committee: effectiveCommittee,
+    delegateType: effectiveDelegateType,
+    delegationType: effectiveDelegationType,
+    feeAmount: effectiveFeeAmount,
     paymentLink: effectivePaymentLink,
     eventName: appSettings.eventName,
     bankName: appSettings.bankName,
@@ -291,6 +317,9 @@ export async function sendEmailForParticipant(
   const overridePatch = {
     paymentLink: effectivePaymentLink,
     committee: effectiveCommittee || participant.committee,
+    delegateType: effectiveDelegateType,
+    delegationType: effectiveDelegationType,
+    feeAmount: effectiveFeeAmount,
   };
 
   const logInsertPromise = db
@@ -314,7 +343,10 @@ export async function sendEmailForParticipant(
   if (delivery.status === "failed") {
     const shouldPatchOverride =
       overridePatch.paymentLink !== participant.paymentLink ||
-      overridePatch.committee !== participant.committee;
+      overridePatch.committee !== participant.committee ||
+      overridePatch.delegateType !== participant.delegateType ||
+      overridePatch.delegationType !== participant.delegationType ||
+      overridePatch.feeAmount !== participant.feeAmount;
 
     const [[logEntry]] = await Promise.all([
       logInsertPromise,
@@ -404,6 +436,9 @@ export async function sendPortfolioEmailForParticipant(
     email: participant.email,
     phone: participant.phone,
     committee: participant.committee,
+    delegateType: participant.delegateType,
+    delegationType: participant.delegationType,
+    feeAmount: participant.feeAmount,
     portfolio: participant.portfolio,
     eventName: appSettings.eventName,
   };
